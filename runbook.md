@@ -7,10 +7,30 @@
 - [x] Task 5: typed house control through Home Assistant's MCP server
 - [x] Task 6: basic briefing
 - [x] Task 8: email highlights
-- [ ] Task 7: grinder stack · Task 9: finances · Task 10: voice · Task 11: score
+- [x] Task 9: finances in the briefing
+- [ ] Task 7: grinder stack · Task 10: voice · Task 11: score
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-24 — Money lines from tabbyTally
+
+**Done.** The briefing has a Money part: the balance and its lowest point ahead, spending, what is due or late, limits nearly
+used up, and bank emails that need a look. Spoken, it says only how many payments or dates are coming up. It stays off until
+`LUWAK_TALLY_URL` and `LUWAK_TALLY_KEY` are set.
+
+**Decided.**
+- tabbyTally does the sums. luwak only words them, and shows nothing if the answer isn't what it expects.
+- A limit gets a line from 80% on, so quiet ones don't fill the phone.
+- Amounts do go into the push to the phone, over the owner's own ntfy. To keep them out, leave the two settings empty.
+
+**Verified.** Unit tests, and the real tabbyTally image with made-up data: see the pull request.
+
+**Not checked.** A tabbyTally that reads a real mailbox.
+
+**Next.** tabbyTally PR 5 merged and tagged `v0.1.0`, its stack on grinder, then the key.
+
+— Claude
 
 ## 2026-12-24 — Vault Cortex on the same questions, words only
 

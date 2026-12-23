@@ -17,7 +17,7 @@ network and port **8791** on the node.
 | 6 | Claude Code | A plan token | Public answers | 27 Dec |
 | 7 | Venice | A key with a spending cap | Private answers | 26 Dec |
 | 8 | meowmery | The vault on grinder, and a read-only token for it | Private answers | 26 Dec |
-| 9 | tabbyTally | **New:** one read-only endpoint and a key for it | Finances | 29 Dec |
+| 9 | tabbyTally | Its briefing key, and tabbyTally running on a node | Finances | 29 Dec |
 | 10 | Mailbox | An app password | Email highlights | 28 Dec |
 | 11 | Voice (Whisper, Piper, satellite) | One working room, and a call from Home Assistant to luwak | Voice | 29 Dec |
 
@@ -114,9 +114,9 @@ Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only re
 - **Done when:** luwak can fetch the vault, and a push with its token is refused. This held on a test Gitea 28.5.0, the
   project Forgejo came from, with a made-up vault.
 
-## 9. tabbyTally (new work)
+## 9. tabbyTally
 
-Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f49). luwak needs one new one:
+Built in [tabbyTally PR 5](https://github.com/purrMonster/tabbyTally/pull/5); every other page of it still needs a person's sign-in.
 
 - **`GET /api/briefing`** with `Authorization: Bearer <key>`.
 - **The key:** belongs to one person, sees only what that person sees, is stored as a hash, can be revoked, and works on
@@ -130,14 +130,20 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
   "balance": {"now": 0, "lowest": 0, "lowest_on": "2027-01-05"},
   "spent": {"yesterday": 0, "week": 0, "month": 0},
   "due": [{"name": "string", "paise": 0, "on": "2026-12-31"}],
-  "limits": [{"name": "string", "paise": 0, "spent": 0}],
+  "limits": [{"name": "string", "paise": 0, "spent": 0, "every": "month"}],
   "needs_look": 0
 }
 ```
 
-- `due` covers the next 7 days. `needs_look` is a count only: no payees, account numbers, email text or references.
-- `/api/today`, `/api/ahead` and `/api/limits` already compute most of this.
-- **Also:** a published 0.1.0 image, a stack on a node, a real mailbox connected, and a port that isn't 8790 (pourOver has it on grinder).
+- `due` covers the next 7 days and anything late; money coming in is left out. `every` is `week`, `month` or `year`, and
+  `spent` is for that period. `mail_fresh` is `null` when no mailbox is connected.
+- `needs_look` is a count only: no payees, account numbers, email text or references.
+- **Make the key** where tabbyTally runs: `people.sh briefing-key NAME`. It is shown once. Put it in `LUWAK_TALLY_KEY`.
+- **Address:** `LUWAK_TALLY_URL` is `http://tabbytally:8790` in the fleet, where both run on grinder. tabbyTally refuses requests
+  under a name it doesn't know; the fleet's stack tells it this one.
+- **What it shows:** the balance and its lowest point, spending, what is due, limits that are 80% spent, and how many bank
+  emails need a look. Spoken, only how many payments or dates are coming up.
+- **Also:** a published 0.1.0 image, a stack on a node, and a real mailbox connected.
 - **Done when:** the key gets 200 on `/api/briefing` and 401 on `/api/entries`, and the numbers match the web page.
 
 ## 10. Mailbox
