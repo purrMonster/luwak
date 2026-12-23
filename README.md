@@ -3,7 +3,7 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core, house control, the briefing and its email highlights work and are tested. Finances and voice aren't
+**State on 2026-12-23:** the core, house control, the briefing, its email highlights and its money lines work and are tested. Voice isn't
 built yet. Nothing is deployed.
 
 ## How it works
@@ -68,6 +68,7 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_MAIL_HOST`, `LUWAK_MAIL_USER`, `LUWAK_MAIL_PASSWORD` | for email highlights | IMAP over TLS, with an app password; port 993 unless `LUWAK_MAIL_PORT` says otherwise |
 | `LUWAK_MAIL_SENDERS` | no | Who always matters: addresses, or whole domains as `@example.org`, with commas between |
 | `LUWAK_MAIL_FOLDERS` | no | Default `INBOX`; commas between |
+| `LUWAK_TALLY_URL`, `LUWAK_TALLY_KEY` | for money lines | tabbyTally's address (on the same node `http://tabbytally:8790`), and the key from its `people.sh briefing-key` |
 | `LUWAK_SPEAK_KEY` | for voice | Opens `/v1/briefing/spoken` and nothing else; 24 characters or more |
 | `LUWAK_INDEX_AT` | no | When the notes are read again, default 03:30 |
 | `TZ` | no | Default UTC |

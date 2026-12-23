@@ -50,6 +50,8 @@ class Settings:
     mail_password: str = ""
     mail_folders: tuple[str, ...] = ("INBOX",)
     mail_senders: tuple[str, ...] = ()
+    tally_url: str = ""
+    tally_key: str = ""
     brief_at: str = "08:00"
     index_at: str = "03:30"
     sources: list[Source] = field(default_factory=list)
@@ -106,6 +108,7 @@ def from_env(env=os.environ) -> Settings:
         mail_user=g("MAIL_USER"), mail_password=g("MAIL_PASSWORD"),
         mail_folders=tuple(f.strip() for f in g("MAIL_FOLDERS", "INBOX").split(",") if f.strip()),
         mail_senders=tuple(a.strip().lower() for a in g("MAIL_SENDERS").split(",") if a.strip()),
+        tally_url=g("TALLY_URL").rstrip("/"), tally_key=g("TALLY_KEY"),
         speak_key=g("SPEAK_KEY"), brief_at=g("BRIEF_AT", "08:00"),
         index_at=g("INDEX_AT", "03:30"),
         sources=load_sources(g("SOURCES", "/config/sources.yaml")),

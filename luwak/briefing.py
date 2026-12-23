@@ -15,6 +15,8 @@ from .config import Settings
 from .house import House, HouseError
 from .mail import DAYS, Mail, MailError
 from .mail import read as read_mail
+from .money import Money, MoneyError
+from .money import read as read_money
 
 log = logging.getLogger("luwak")
 QUIET_DAYS = 7       # an active project with nothing new for longer than this gets a line
@@ -27,6 +29,7 @@ class Briefing:
     overdue: list[str] | None = None      # None: couldn't ask, or not set up. []: asked, and there are none.
     today: list[str] | None = None
     mail: Mail | None = None
+    money: Money | None = None
     weather: str = ""
     dead_lights: list[str] = field(default_factory=list)
     quiet: list[str] = field(default_factory=list)
@@ -45,6 +48,8 @@ class Briefing:
             unread = f"{self.mail.unread or 'No'} unread in the last {DAYS} days"
             more = f"\n- and {len(self.mail.picks) - MAX_LIST} more" if len(self.mail.picks) > MAX_LIST else ""
             out.append(f"**Email** · {unread}" + "".join(f"\n- {p}" for p in self.mail.picks[:MAX_LIST]) + more)
+        if self.money:
+            out.append("**Money**\n" + "\n".join(f"- {t}" for t in self.money.lines))
         if self.dead_lights:
             out.append(f"**Lights that don't respond:** {', '.join(self.dead_lights)}")
         if self.quiet:
@@ -56,7 +61,7 @@ class Briefing:
         return "\n\n".join(out)
 
     def spoken(self) -> str:
-        """For a speaker in a shared room: counts, never a title, a subject or a name."""
+        """For a speaker in a shared room: counts, never a title, a subject, a name or an amount."""
         def n(k, one, many):
             return f"{k} {one if k == 1 else many}"
         out = [f"It's {self.day:%A}." + (f" {self.weather}." if self.weather else "")]
@@ -69,6 +74,8 @@ class Briefing:
         if self.mail:
             out.append(f"{n(len(self.mail.picks), 'email needs', 'emails need')} a look." if self.mail.picks
                        else "No email needs a look.")
+        if self.money and self.money.due:
+            out.append(f"{n(self.money.due, 'payment or date is', 'payments or dates are')} coming up in tabbyTally.")
         if self.dead_lights:
             out.append(f"{n(len(self.dead_lights), 'light does not', 'lights do not')} respond.")
         if self.problems:
@@ -149,6 +156,14 @@ def build(s: Settings, house: House | None, roots: list[Path], now: datetime | N
         except MailError as exc:
             log.warning("briefing: email failed (%s)", exc)
             b.problems.append("your email")
+    if not (s.tally_url and s.tally_key):
+        b.missing.append("your money")
+    else:
+        try:
+            b.money = read_money(s, now.date(), client)
+        except MoneyError as exc:
+            log.warning("briefing: money failed (%s)", exc)
+            b.problems.append("your money")
     if not house:
         b.missing.append("the house")
     else:
