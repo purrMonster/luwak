@@ -1,8 +1,7 @@
 # What luwak needs from other services
 
 Written 2026-12-23. Each section can be handed to whoever works on that service. "Read in the source" means
-checked in that version's code; "seen live" means checked on the running service. Nothing here has been tried
-end to end yet.
+checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 have been tried on test copies, not on the real services.
 
 Rules for all of them: one login per service, used only by luwak, with the least access that works. Secrets
 are typed on grinder, never into a chat or a repo. luwak runs on grinder; it is `luwak:8000` on the `proxy`
@@ -31,8 +30,7 @@ For the thread doing the update.
 - **Address:** `POST https://homeassistant.${DOMAIN}/api/mcp/assist`, reachable from grinder. Streamable HTTP, stateless.
   luwak never uses `/api/mcp`: that one can also serve admin tools.
 - **Login:** a separate **non-admin** user for luwak with a long-lived access token. The `assist` address is the only one
-  that doesn't require an admin, so "Require an administrator account" can stay on. The docs describe only OAuth; that a
-  long-lived token works here is my reading of the source, and is the first thing to test.
+  that doesn't require an admin, so "Require an administrator account" can stay on. The docs describe only OAuth, but a long-lived token works too.
 - **Exposed to voice assistants:** this list is the real permission. Expose only:
   - the lights in Bedroom, Corridor, PC Room, Foyer and Living Room
   - Tingu (vacuum)
@@ -42,10 +40,16 @@ For the thread doing the update.
 - **Seen live on 2026-12-23 through the owner's existing connection:** the lights and Tingu show up; the script and a
   weather entity do not. The Bedroom, Corridor and PC Room bulbs were `unavailable`. "Turn off the bedroom light" is a
   finish check, so the Bedroom bulb has to respond.
+- **Not to expose, though it is today:** the floodlight on the Living Room camera. "Turn on the living room lights" would
+  switch it on too.
 - **Tools luwak will call, and no others:** `HassTurnOn`, `HassTurnOff`, `HassLightSet` (lights only), `HassVacuumStart`,
-  `HassVacuumReturnToBase`, `script__tingu_clean_room`, `GetLiveContext`.
+  `HassVacuumReturnToBase`, `tingu_clean_room`, `GetLiveContext`. Not `HassVacuumCleanArea`: Tingu rejects it.
+  2026.12 lists them with the integration in front, such as `light__HassLightSet`. luwak accepts both forms.
+- **luwak's settings:** `LUWAK_HASS_URL` is `https://homeassistant.${DOMAIN}`, without a path. `LUWAK_HASS_TOKEN` is typed on grinder.
+- **Tried on 2026-12-23** against a throwaway Home Assistant 2026.12.2 with made-up devices: a non-admin's long-lived token
+  works on this address and gets 403 on `/api/mcp`. The real house hasn't been tried.
 - **Done when**, from grinder with luwak's token:
-  1. `tools/list` returns those seven names;
+  1. `tools/list` includes those names;
   2. the same token on `/api/mcp` gets 403;
   3. `GetLiveContext` shows the lights, Tingu and the weather.
 
@@ -55,7 +59,7 @@ For the thread doing the update.
 - **Token:** made by the owner in Settings → API tokens, with one permission: **Tasks → Read all**. No write, no projects.
 - **Call:** `GET /api/v2/tasks?filter=done = false&page=1&per_page=50`. luwak reads `items[].title`, `due_date`, `done`
   and `total_pages`.
-- **Done when:** that call returns 200, and a `POST` to `/api/v2/projects/<id>/tasks` with the same token is refused.
+- **Done when:** that call returns 200, and a `POST` to `/api/v2/projects/<id>/tasks` with the same token is refused. Both held on a test copy of 2.8.0.
 
 ## 3. ntfy
 
@@ -63,7 +67,7 @@ For the thread doing the update.
 - Added on sieve in `ntfy/secrets.env.local`, comma-separated after anything already there:
   `NTFY_EXTRA_USERS` `luwak:<bcrypt hash>:user` · `NTFY_EXTRA_ACCESS` `luwak:luwak-briefing:wo` · `NTFY_EXTRA_TOKENS` `luwak:tk_…:luwak`
 - The phone subscribes to the topic as the existing admin user.
-- **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either.
+- **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either. All held on a test copy of 2.38.1.
 
 ## 4. Open WebUI
 
@@ -143,6 +147,6 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
 - Home Assistant's pipeline for the room uses the built-in **Home Assistant** agent, that node's Whisper and that node's Piper.
   No cloud agent on any pipeline with a microphone.
 - **From Home Assistant to luwak:** cellar may reach grinder's port 8791, and nothing else new may. The call is
-  `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. luwak gets this in task 6.
+  `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. Built; the key is `LUWAK_SPEAK_KEY`.
 - luwak supplies the two Home Assistant files (sentences, and the call) in task 10.
 - **Done when:** "turn off the bedroom light" and "brief me" both work by voice with the internet unplugged.

@@ -70,12 +70,19 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
     @app.get("/v1/status", dependencies=[Depends(full)])
     def status():
         return {"sources": brain.status, "index": {t: st.counts() for t, st in brain.stores.items()},
-                "private": s.private_on}
+                "private": s.private_on, "house": brain.house is not None}
 
     @app.get("/v1/models", dependencies=[Depends(full)])
     def models():
         return {"object": "list", "data": [{"id": m, "object": "model", "owned_by": "luwak"}
                                             for m, t in MODELS.items() if t in brain.stores]}
+
+    @app.get("/v1/briefing/spoken")
+    def spoken(authorization: str | None = Header(None)):
+        # Its own key: Home Assistant can hear the counts, and can't ask anything else.
+        if not s.speak_key or not secrets.compare_digest(_bearer(authorization), s.speak_key.encode()):
+            raise HTTPException(401)
+        return {"speech": brain.briefing().spoken()}
 
     @app.post("/v1/reindex", dependencies=[Depends(full)])
     def reindex():

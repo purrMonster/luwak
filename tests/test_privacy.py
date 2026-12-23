@@ -86,7 +86,7 @@ def test_private_question_goes_to_venice_only(settings, claude_saw):
                                   "is the corridor light on?", "clean the kitchen", "lights off", "send Tingu home",
                                   "briefing", "good morning", "what's due today?"])
 def test_house_and_briefing_requests_never_reach_a_model(brain, claude_saw, text):
-    assert "connected yet" in brain.reply(text, PUBLIC)
+    assert "connected yet" in brain.reply(text, PUBLIC).lower()
     assert claude_saw() == []
 
 

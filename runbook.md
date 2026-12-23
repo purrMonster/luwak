@@ -4,11 +4,55 @@
 - [ ] Task 2: public answers, 30 questions for the owner to approve, scores beside Vault Cortex
 - [ ] Task 3: meowmery running again on a local node, with its vault
 - [ ] Task 4: private answers through Venice
-- [ ] Task 5: typed house control through Home Assistant's MCP server
-- [ ] Task 6: basic briefing · Task 7: grinder stack · Task 8: email · Task 9: finances · Task 10: voice · Task 11: score
+- [x] Task 5: typed house control through Home Assistant's MCP server
+- [x] Task 6: basic briefing
+- [ ] Task 7: grinder stack · Task 8: email · Task 9: finances · Task 10: voice · Task 11: score
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-23 — The basic briefing (0.2.0)
+
+**Done.** "Briefing" in the chat, a push to the phone at 08:00, and a spoken form with counts only. It has overdue and due tasks,
+the weather, lights that don't respond, and active projects gone quiet. No model is involved.
+
+**Decided.**
+- If something can't be checked, the briefing says so. It never shows "no tasks" because Vikunja was down.
+- A failed push is tried again every five minutes, for about an hour.
+- A project counts as quiet after a week without a commit or a dated note on its card. The cards alone lag behind the work.
+- Cards are read from public sources only, so nothing from the vault goes into the push.
+- The spoken form has its own key, which opens nothing else.
+
+**Verified.** Against throwaway copies of Vikunja 2.8.0 (75 tasks, two pages) and ntfy 2.38.1: the right tasks showed, the push
+arrived, and neither token could do more than its job.
+
+**Not checked.** The real services, and a weather entity from a real Home Assistant.
+
+**Next.** The owner merges and tags `v0.2.0`; then the grinder stack gets the new settings.
+
+— Claude
+
+## 2026-12-23 — House control
+
+**Done.** Lights and Tingu by typing in Open WebUI, through Home Assistant's MCP server. No model is involved. It stays off
+until `LUWAK_HASS_URL` and `LUWAK_HASS_TOKEN` are set.
+
+**Decided.**
+- If any word of a command isn't understood, nothing changes. "Turn off the lights except the bedroom" would otherwise turn
+  off every light.
+- After switching lights, luwak reads their state again and reports that. For Tingu it only says what it asked for.
+- `HassTurnOff` also unlocks doors, so luwak refuses to send it for anything but lights.
+- One call per light, because a bulb that can't be reached could fail its whole room.
+- Not done: pausing Tingu, mopping, timers, "brighter" without a number.
+
+**Verified.** 19 commands against a throwaway Home Assistant 2026.12.2 with made-up lights, vacuum and lock, using a non-admin
+token. The right device changed each time and the lock never did. The unit tests use a stand-in.
+
+**Not checked.** The real house, its bulbs and the real `tingu_clean_room` script.
+
+**Next.** On the Home Assistant side: `docs/INTEGRATIONS.md`, section 1.
+
+— Claude
 
 ## 2026-12-23 — Image publishing; the vault comes from Forgejo
 
