@@ -93,3 +93,10 @@ def test_a_broken_mailbox_is_said(monkeypatch):
     monkeypatch.setattr(briefing, "read_mail", broken)
     b = briefing.build(S, None, [], NOW)
     assert "couldn't check your email" in b.text() and "No email" not in b.spoken()
+
+
+def test_a_malformed_mail_does_not_cost_the_briefing():
+    odd = "<?==??=,\t:"             # Python's own parser raises IndexError on this
+    box = FakeBox({"INBOX": {1: (odd, odd, odd, True, True), 2: ("Boss <boss@work.test>", "Contract", "<a>", True, False)}})
+    got = mail.read(Settings(**{**S.__dict__, "mail_folders": ("INBOX",)}), NOW, lambda: box)
+    assert got.unread == 2 and "Boss: Contract" in got.picks and any(p.startswith("(sender unreadable)") for p in got.picks)

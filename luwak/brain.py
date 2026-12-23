@@ -6,6 +6,7 @@ import logging
 import re
 import shutil
 import threading
+import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -18,9 +19,15 @@ from .search import Embedder, Store
 
 log = logging.getLogger("luwak")
 CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
-BRIEFING = re.compile(r"^(?:give me (?:my|the|a) )?(?:daily |morning )?briefing\W*$|^good morning\W*$|"
+BRIEFING = re.compile(r"^(?:(?:give me|read(?: me)?|tell me|what(?:'s| is)) )?(?:(?:my|the|a|today's) )?(?:daily |morning )?briefing\W*$|^good morning\W*$|"
                       r"^what(?:'s| is)? (?:matters|due|on) (?:for )?today\W*$|^brief me\W*$", re.I)
 NOT_FOUND = "That's not in your notes."
+
+
+def where(exc: Exception) -> str:
+    """What failed and in which line. Not the message: it can quote a note or an email."""
+    at = traceback.extract_tb(exc.__traceback__)[-1]
+    return f"{type(exc).__name__} at {Path(at.filename).name}:{at.lineno}"
 
 
 def inert(text: str) -> str:
@@ -110,6 +117,9 @@ class Brain:
                     except (notes.SyncError, OSError) as exc:
                         self.status[src.name] = "failed: kept the last good copy"
                         log.warning("source %s: %s", src.name, exc)
+                    except Exception as exc:         # one odd note must not stop the other sources or the clock
+                        self.status[src.name] = "failed: kept the last good copy"
+                        log.warning("source %s: %s", src.name, where(exc))
                 problem = store.fill_vectors()
                 self.status[f"meaning ({tier})"] = problem or ("ok" if store.embed else "off")
             self._memo(lambda d: d.update(indexed=self.now().isoformat()))
@@ -186,7 +196,10 @@ class Brain:
         return bool(ok)
 
     def run_clock(self, stop: threading.Event):
-        self.reindex()
+        try:
+            self.reindex()
+        except Exception as exc:
+            log.error("first index: %s", where(exc))
         tries, wait = 0, 0
         while not stop.wait(20):
             try:
@@ -198,5 +211,5 @@ class Brain:
                 wait -= 1
                 if self.due("index", self.s.index_at, 20):
                     self.reindex()
-            except Exception:                       # the clock must survive one bad day
-                log.exception("clock")
+            except Exception as exc:                # the clock must survive one bad day
+                log.error("clock: %s", where(exc))

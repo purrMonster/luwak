@@ -47,3 +47,12 @@ def test_answers_plain_and_streamed(client):
 
 def test_unknown_model(client):
     assert client.post("/v1/chat/completions", headers=HEAD, json=body("gpt")).status_code == 404
+
+
+def test_a_chat_with_files_is_told_why_and_reaches_no_model(client, claude_saw):
+    wrapped = "### Task:\nRespond to the user query using the provided context, incorporating citations.\n<context>x</context>"
+    ask = lambda text: client.post("/v1/chat/completions", headers=HEAD, json={
+        "model": "luwak-public", "messages": [{"role": "user", "content": text}]}).json()["choices"][0]["message"]["content"]
+    assert "can't read files" in ask(wrapped)
+    assert ask("### Task:\nGenerate a concise title summarizing the chat history.") == "{}"
+    assert claude_saw() == []

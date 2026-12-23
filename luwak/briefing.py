@@ -154,7 +154,7 @@ def _ask(jobs: dict, seconds: float) -> dict:
             except (MailError, MoneyError, HouseError) as exc:
                 log.warning("briefing: %s failed (%s)", name, exc)
                 out[name] = None
-            except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
+            except Exception as exc:         # whatever went wrong in one service, the others still count
                 log.warning("briefing: %s failed (%s)", name, type(exc).__name__)    # the type only: no titles in the log
                 out[name] = None
         return out
@@ -181,10 +181,16 @@ def build(s: Settings, house: House | None, roots: list[Path], now: datetime | N
     return b
 
 
+def fit(text: str, size: int = 3900) -> bytes:
+    """ntfy turns a message above 4,096 bytes into a file, or refuses it."""
+    raw = text.encode()
+    return raw if len(raw) <= size else raw[:size].decode(errors="ignore").rsplit("\n", 1)[0].encode() + "\n…".encode()
+
+
 def push(s: Settings, b: Briefing, client: httpx.Client | None = None) -> bool:
     headers = {"Title": "luwak: your day", "Markdown": "yes", "Tags": "coffee", "Authorization": f"Bearer {s.ntfy_token}"}
     try:
-        r = (client or httpx.Client(timeout=10)).post(f"{s.ntfy_url}/{s.ntfy_topic}", content=b.text().encode(), headers=headers)
+        r = (client or httpx.Client(timeout=10)).post(f"{s.ntfy_url}/{s.ntfy_topic}", content=fit(b.text()), headers=headers)
         if r.status_code >= 300:
             log.warning("briefing: ntfy answered %s", r.status_code)
         return r.status_code < 300

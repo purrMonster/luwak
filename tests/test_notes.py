@@ -10,12 +10,14 @@ SRC = Source("s", PUBLIC, path="/x")
     "---\nprivate: true\n---\n", "---\nprivate: yes\n---\n", '---\nprivate: "true"\n---\n', "---\nPrivate: True\n---\n",
     "---\nlocal_only: true\n---\n", "---\nlocal-only: true\n---\n", "\ufeff---\nprivate: true\n---\n", "\n---\nprivate: true\n---\n",
     "---\r\nprivate: true\r\n---\r\n".replace("\r", ""), "---\ntitle: [broken\nprivate: true\n---\n", "---\nprivate: true\nnever closed\n",
+    "---\ndate: 2026-02-30\nprivate: true\n---\n",
 ])
 def test_a_note_marked_private_is_never_read(front):
     assert passages(SRC, "a.md", front + "# T\n\nsecret") == []
 
 
-@pytest.mark.parametrize("front", ["", "---\nprivate: false\n---\n", "---\ntitle: x\n---\n", "---\nprivate: no\n---\n", "---\ntitle: [broken\n---\n"])
+@pytest.mark.parametrize("front", ["", "---\nprivate: false\n---\n", "---\ntitle: x\n---\n", "---\nprivate: no\n---\n", "---\ntitle: [broken\n---\n",
+                                   "---\ndate: 2026-02-30\n---\n"])
 def test_other_notes_are_read(front):
     assert any("hello" in p.text for p in passages(SRC, "a.md", front + "# T\n\nhello"))
 

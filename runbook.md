@@ -22,6 +22,14 @@ own title and tag requests reached no model. A stand-in played Claude, so no rea
 **Also changed.** The briefing asks its services at the same time and stops waiting: after 18 seconds when spoken, because Home
 Assistant gives up at 25, and after 60 otherwise. Before, one dead service could use up the whole wait.
 
+**A second read of the joined code found bugs, each reproduced and now tested.**
+- One mistyped date in a note's properties (`date: 2026-02-30`) stopped the index and the clock, so no briefing ever came.
+- One malformed mail header, which any stranger can send, stopped the whole briefing.
+- An unexpected error wrote its full text to the log, which could quote a note or a mail. Now only its kind and the line in the code.
+- A chat with a file attached got `{}` as its answer. Open WebUI wraps such a question like its own title requests.
+- A lock file left by a power cut would have stopped a source from updating until someone removed it.
+- A briefing above ntfy's 4,096 bytes would have arrived as a file.
+
 **Next.** The owner merges and tags `v0.2.0`. Then the pin in the fleet repo moves from 0.1.0.
 
 — Claude

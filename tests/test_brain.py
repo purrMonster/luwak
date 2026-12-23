@@ -3,10 +3,11 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
-from conftest import KEY, OWNER, fake_embed
+from conftest import CANARY, KEY, OWNER, fake_embed
 
+from luwak import notes
 from luwak.brain import NOT_FOUND, Brain
-from luwak.config import PUBLIC, from_env
+from luwak.config import PRIVATE, PUBLIC, from_env
 from luwak.models import ClaudeCode, Model, ModelError
 
 
@@ -89,3 +90,16 @@ def test_the_clock_stops(brain):
     stop = threading.Event()
     stop.set()
     brain.run_clock(stop)
+
+
+def test_one_odd_source_stops_neither_the_others_nor_the_clock(brain, monkeypatch, caplog):
+    whole = notes.read_source
+
+    def odd(src, folder):
+        if src.tier == PRIVATE:
+            raise RuntimeError(f"near {CANARY}")
+        return whole(src, folder)
+    monkeypatch.setattr(notes, "read_source", odd)
+    got = brain.reindex()
+    assert sorted(v for k, v in got.items() if not k.startswith("meaning")) == ["failed: kept the last good copy", "ok"]
+    assert "RuntimeError at" in caplog.text and CANARY not in caplog.text

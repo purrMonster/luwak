@@ -18,6 +18,7 @@ from .config import PRIVATE, PUBLIC, from_env
 
 MODELS = {"luwak-public": PUBLIC, "luwak-private": PRIVATE}
 USER_HEADER = "x-openwebui-user-email"
+WITH_FILES = "### Task:\nRespond to the user query using the provided context"     # how Open WebUI 0.13 wraps a question
 
 
 class Chat(BaseModel):
@@ -95,7 +96,10 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
         if tier is None:
             raise HTTPException(404, "unknown model")
         text = last_user_text(body.messages)
-        if text.startswith("### Task:"):
+        if text.startswith(WITH_FILES):
+            answer = ("I only answer from your notes. I can't read files, web results or other knowledge added to a chat, "
+                      "so start a new chat without them.")
+        elif text.startswith("### Task:"):
             # Open WebUI's own housekeeping (titles, tags, follow-ups) quotes the chat. No model needs to see it.
             answer = "{}"
         elif not is_owner(request):

@@ -64,6 +64,8 @@ def sync(src: Source, root: Path) -> Path:
     if src.token_env and not token:
         raise SyncError(f"{src.name}: {src.token_env} is not set")
     if (dest / ".git").is_dir():
+        for lock in (dest / ".git").glob("*.lock"):        # left by a power cut; luwak runs one git at a time
+            lock.unlink(missing_ok=True)
         _git(["-C", str(dest), "fetch", "--depth", "1", "--", src.url, src.branch or "HEAD"], token)
         _git(["-C", str(dest), "reset", "--hard", "FETCH_HEAD"])
     else:
@@ -82,7 +84,7 @@ def _front(text: str) -> tuple[dict, str, str]:
         return {"private": bool(PRIVATE_LINE.search(text))}, "", text
     try:
         meta = yaml.safe_load(parts[1])
-    except yaml.YAMLError:
+    except (yaml.YAMLError, ValueError, RecursionError):      # ValueError: a date such as 2026-02-30
         meta = None
     if not isinstance(meta, dict):
         meta = {"private": bool(PRIVATE_LINE.search(parts[1]))}

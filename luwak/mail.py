@@ -51,11 +51,19 @@ def _ok(answer, what: str):
     return data
 
 
+def _header(head, name: str) -> str:
+    """Python's parser trips over some malformed headers, and anyone can send one. That mail mustn't cost the briefing."""
+    try:
+        return str(head.get(name) or "")
+    except Exception:
+        return ""
+
+
 def _folder(box: imaplib.IMAP4, name: str, since: str, senders: tuple[str, ...]) -> tuple[int, list[tuple[str, str]]]:
     quoted = '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
     _ok(box.select(quoted, readonly=True), "open")
-    unread = _ok(box.uid("SEARCH", "UNSEEN", "SINCE", since), "search")[0].split()
-    flagged = _ok(box.uid("SEARCH", "FLAGGED"), "search")[0].split()
+    unread = (_ok(box.uid("SEARCH", "UNSEEN", "SINCE", since), "search")[0] or b"").split()
+    flagged = (_ok(box.uid("SEARCH", "FLAGGED"), "search")[0] or b"").split()
     wanted = sorted(set(unread) | set(flagged), key=int, reverse=True)[:MAX_FETCH]
     if not wanted:
         return len(unread), []
@@ -65,10 +73,10 @@ def _folder(box: imaplib.IMAP4, name: str, since: str, senders: tuple[str, ...])
         if not isinstance(part, tuple) or not (uid := re.search(rb"\bUID (\d+)", part[0])):
             continue
         head = message_from_bytes(part[1], policy=policy.default)
-        name_, address = parseaddr(str(head.get("From", "")))
+        name_, address = parseaddr(_header(head, "From"))
         if uid[1] in flagged or matters(address, senders):
-            line = f"{clean(name_ or address, 40)}: {clean(str(head.get('Subject') or '(no subject)'))}"
-            found[uid[1]] = (str(head.get("Message-ID") or f"{name}/{uid[1].decode()}"), line)
+            line = f"{clean(name_ or address, 40) or '(sender unreadable)'}: {clean(_header(head, 'Subject') or '(no subject)')}"
+            found[uid[1]] = (_header(head, "Message-ID") or f"{name}/{uid[1].decode()}", line)
     return len(unread), [found[u] for u in wanted if u in found]
 
 
