@@ -15,7 +15,7 @@ questions:
   - {id: p10, q: "Does the file watcher in persianPerch read what is inside the files?", expect: "No: names and change types only", files: [persianPerch/docs/adr/0010-pounce-names-only-events-over-the-kitten-report.md, persianPerch/PROJECT.md, persianPerch/runbook.md]}
   - {id: p11, q: "Which banks can tabbyTally read emails from?", expect: "HDFC, ICICI card and part of Axis", files: [tabbyTally/PROJECT.md, tabbyTally/ledger/README.md, tabbyTally/README.md]}
   - {id: p12, q: "Has tabbyTally read a real mailbox yet?", expect: "No (as of 2026-12-23)", files: [tabbyTally/PROJECT.md, tabbyTally/docs/processing/RUNBOOK.md]}
-  - {id: p13, q: "What was split between meowGram release 2 and 2.1?", expect: "R2 is the API only; R2.1 is channels and groups", files: [meowGram/docs/releases/release-2/log/2026-10-20-scope-split.md, meowGram/PROJECT.md, meowGram/runbook.md, meowGram/docs/releases/release-2.1/README.md]}
+  - {id: p13, q: "What was split between meowGram release 2 and 2.1?", expect: "R2 is the message API only; channels moved to R2.1", files: [meowGram/docs/releases/release-2/log/2026-10-20-scope-split.md, meowGram/PROJECT.md, meowGram/runbook.md, meowGram/docs/releases/release-2.1/README.md]}
   - {id: p14, q: "How does a new machine get my SSH keys?", expect: "One command from the bootstrap server; it pins the TLS key, then syncs on a timer", files: [purrbrews-bootstrap/README.md]}
   - {id: p15, q: "Can purrCafe change my budget?", expect: "No, the budget is never edited", files: [purrCafe/README.md, purrCafe/docs/CONFIGURATION.md]}
   - {id: n01, q: "What did the UPS for grinder cost?", expect: "Not in the notes"}
