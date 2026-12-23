@@ -19,6 +19,9 @@
 grinder stack. The owner got an answer with its source, the briefing, and streaming; the other account was refused. Open WebUI's
 own title and tag requests reached no model. A stand-in played Claude, so no real answer has been seen yet.
 
+**Also changed.** The briefing asks its services at the same time and stops waiting: after 18 seconds when spoken, because Home
+Assistant gives up at 25, and after 60 otherwise. Before, one dead service could use up the whole wait.
+
 **Next.** The owner merges and tags `v0.2.0`. Then the pin in the fleet repo moves from 0.1.0.
 
 — Claude

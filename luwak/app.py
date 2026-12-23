@@ -79,10 +79,11 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
 
     @app.get("/v1/briefing/spoken")
     def spoken(authorization: str | None = Header(None)):
+        # Home Assistant gives up after 25 seconds, so a slow service is named as unchecked before that.
         # Its own key: Home Assistant can hear the counts, and can't ask anything else.
         if not s.speak_key or not secrets.compare_digest(_bearer(authorization), s.speak_key.encode()):
             raise HTTPException(401)
-        return {"speech": brain.briefing().spoken()}
+        return {"speech": brain.briefing(seconds=18).spoken()}
 
     @app.post("/v1/reindex", dependencies=[Depends(full)])
     def reindex():

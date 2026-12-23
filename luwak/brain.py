@@ -162,11 +162,11 @@ class Brain:
     def _list(items) -> str:
         return "\n".join(dict.fromkeys(f"- `{p.source}/{p.path}` · {p.heading}" for p in items))
 
-    def briefing(self) -> briefing.Briefing:
+    def briefing(self, seconds: float = 60) -> briefing.Briefing:
         # Project cards are read from public sources only, so a push to the phone holds nothing from the vault.
         roots = [Path(x.path) if x.path else self.s.data / "sources" / PUBLIC / x.name
                  for x in self.s.sources if x.tier == PUBLIC]
-        return briefing.build(self.s, self.house, roots, self.now())
+        return briefing.build(self.s, self.house, roots, self.now(), seconds=seconds)
 
     # ---- clock ----
     def due(self, job: str, at: str, grace_h: float) -> bool:

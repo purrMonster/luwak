@@ -3,8 +3,8 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core, house control, the briefing, its email highlights and its money lines work and are tested. Voice isn't
-built yet. Nothing is deployed.
+**State on 2026-12-23:** the core, house control, the briefing, its email highlights and its money lines work and are tested. The
+voice files are in the fleet repo, tested in a sandbox. Nothing is deployed.
 
 ## How it works
 

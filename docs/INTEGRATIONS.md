@@ -165,5 +165,6 @@ Built in [tabbyTally PR 5](https://github.com/purrMonster/tabbyTally/pull/5); ev
   No cloud agent on any pipeline with a microphone.
 - **From Home Assistant to luwak:** cellar may reach grinder's port 8791, and nothing else new may. The call is
   `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. Built; the key is `LUWAK_SPEAK_KEY`.
-- luwak supplies the two Home Assistant files (sentences, and the call) in task 10.
+- The two Home Assistant files (sentences, and the call) are in the fleet repo, `stacks/home/homeassistant/luwak-voice`.
+  Home Assistant waits 25 seconds. luwak answers after 18 at most and names any service that was too slow.
 - **Done when:** "turn off the bedroom light" and "brief me" both work by voice with the internet unplugged.

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -136,42 +137,47 @@ def quiet_projects(roots: list[Path], today: date) -> list[str]:
     return [t for _, t in sorted(out)]
 
 
+def _ask(jobs: dict, seconds: float) -> dict:
+    """Ask every service at once, and stop waiting after `seconds`: a dead one must not hold up the rest."""
+    pool = ThreadPoolExecutor(max_workers=len(jobs) or 1, thread_name_prefix="briefing")
+    try:
+        running = {name: pool.submit(job) for name, job in jobs.items()}
+        wait(running.values(), timeout=seconds)
+        out = {}
+        for name, f in running.items():
+            if not f.done():
+                log.warning("briefing: %s took more than %s seconds", name, seconds)
+                out[name] = None
+                continue
+            try:
+                out[name] = f.result()
+            except (MailError, MoneyError, HouseError) as exc:
+                log.warning("briefing: %s failed (%s)", name, exc)
+                out[name] = None
+            except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
+                log.warning("briefing: %s failed (%s)", name, type(exc).__name__)    # the type only: no titles in the log
+                out[name] = None
+        return out
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def build(s: Settings, house: House | None, roots: list[Path], now: datetime | None = None,
-          client: httpx.Client | None = None) -> Briefing:
+          client: httpx.Client | None = None, seconds: float = 60) -> Briefing:
     now = now or datetime.now(ZoneInfo(s.tz))
     b = Briefing(now.date(), quiet=quiet_projects(roots, now.date()))
-    if not (s.vikunja_url and s.vikunja_token):
-        b.missing.append("your tasks")
-    else:
-        try:
-            b.overdue, b.today = tasks(s, now, client or httpx.Client(timeout=15))
-        except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
-            log.warning("briefing: tasks failed (%s)", type(exc).__name__)      # the type only: no titles in the log
-            b.problems.append("your tasks")
-    if not (s.mail_host and s.mail_user and s.mail_password):
-        b.missing.append("your email")
-    else:
-        try:
-            b.mail = read_mail(s, now)
-        except MailError as exc:
-            log.warning("briefing: email failed (%s)", exc)
-            b.problems.append("your email")
-    if not (s.tally_url and s.tally_key):
-        b.missing.append("your money")
-    else:
-        try:
-            b.money = read_money(s, now.date(), client)
-        except MoneyError as exc:
-            log.warning("briefing: money failed (%s)", exc)
-            b.problems.append("your money")
-    if not house:
-        b.missing.append("the house")
-    else:
-        try:
-            b.weather, b.dead_lights = house.overview()
-        except HouseError as exc:
-            log.warning("briefing: %s", exc)
-            b.problems.append("the house")
+    parts = {
+        "your tasks": (s.vikunja_url and s.vikunja_token, lambda: tasks(s, now, client or httpx.Client(timeout=15))),
+        "your email": (s.mail_host and s.mail_user and s.mail_password, lambda: read_mail(s, now)),
+        "your money": (s.tally_url and s.tally_key, lambda: read_money(s, now.date(), client)),
+        "the house": (house, lambda: house.overview()),
+    }
+    b.missing = [name for name, (ready, _) in parts.items() if not ready]
+    got = _ask({name: job for name, (ready, job) in parts.items() if ready}, seconds)
+    b.problems = [name for name, answer in got.items() if answer is None]
+    b.overdue, b.today = got.get("your tasks") or (None, None)
+    b.mail, b.money = got.get("your email"), got.get("your money")
+    b.weather, b.dead_lights = got.get("the house") or ("", [])
     return b
 
 
