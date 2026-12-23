@@ -13,6 +13,16 @@
 
 ---
 
+## 2026-12-24 — 0.2.0 behind the real Open WebUI
+
+**Verified.** Open WebUI 0.13.4, the version grinder pins, with two made-up accounts and luwak 0.2.0 in a container set up like the
+grinder stack. The owner got an answer with its source, the briefing, and streaming; the other account was refused. Open WebUI's
+own title and tag requests reached no model. A stand-in played Claude, so no real answer has been seen yet.
+
+**Next.** The owner merges and tags `v0.2.0`. Then the pin in the fleet repo moves from 0.1.0.
+
+— Claude
+
 ## 2026-12-24 — Money lines from tabbyTally
 
 **Done.** The briefing has a Money part: the balance and its lowest point ahead, spending, what is due or late, limits nearly

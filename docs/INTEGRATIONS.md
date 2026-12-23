@@ -1,7 +1,7 @@
 # What luwak needs from other services
 
 Written 2026-12-23. Each section can be handed to whoever works on that service. "Read in the source" means
-checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 and 10 have been tried on test copies, not on the real services.
+checked in that version's code; "seen live" means checked on the running service. Sections 1 to 4, 8, 9 and 10 have been tried on test copies, not on the real services.
 
 Rules for all of them: one login per service, used only by luwak, with the least access that works. Secrets
 are typed on grinder, never into a chat or a repo. luwak runs on grinder; it is `luwak:8000` on the `proxy`
@@ -81,6 +81,7 @@ For the thread doing the update.
 - **One chat, one model.** Changing the model inside a chat sends that model the whole chat so far. luwak ignores the earlier
   messages; LiteLLM's model would read them. Start a new chat after private answers.
 - **Done when:** `luwak-public` appears in the model list for the owner, and another account gets "luwak only answers its owner."
+  Both held on a test copy of 0.13.4 on 2026-12-24, with the header set as above.
 
 ## 5. embedding-worker
 
