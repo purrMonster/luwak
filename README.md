@@ -23,10 +23,14 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
 `tests/test_privacy.py` checks each of these:
 
 - Private text never reaches Claude. The two indexes are separate, and each model refuses passages it may not read.
-- Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent.
+- Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent. It is asked
+  again every day.
 - A source without a clear privacy level, or a public folder that overlaps a private one, stops luwak from starting.
 - Notes marked `private: true` or `local_only: true` are never read.
 - House commands and briefing requests never reach a model. Earlier messages in a chat aren't sent either.
+- Pictures, HTML and code blocks a page would run are made plain text in private answers. Otherwise a note with
+  hidden instructions could send other notes away inside a picture's address.
+- With the private half off, luwak deletes its own copy of the vault and its index. The vault itself is never written to.
 - Only the owner's Open WebUI account gets answers.
 
 ## Run the tests

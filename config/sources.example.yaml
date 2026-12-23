@@ -11,5 +11,5 @@ sources:
   - {name: tabbyTally, tier: public, url: "https://github.com/purrMonster/tabbyTally"}
 
   # The vault, from Forgejo on the same node. VAULT_TOKEN is a token of luwak's own Forgejo user, read access only.
-  # from-repo/ holds copies of the public repos above.
-  # - {name: vault, tier: private, url: "http://forgejo:3000/OWNER/vault.git", token_env: VAULT_TOKEN, exclude: ["*/from-repo/*", "journal/*"]}
+  # from-repo/ holds copies of the public repos above. journal/ is left out until its owner wants it searched.
+  # - {name: vault, tier: private, url: "http://forgejo:3000/OWNER/vault.git", token_env: VAULT_TOKEN, exclude: ["from-repo/*", "*/from-repo/*", "journal/*"]}

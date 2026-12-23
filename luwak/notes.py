@@ -41,8 +41,10 @@ def _git(args: list[str], token: str = "") -> None:
             env[k] = os.environ[k]
     if token:
         basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-        env |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
-                "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}"}
+        # Git would repeat this header to wherever a redirect points, so redirects are refused.
+        env |= {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "http.extraHeader",
+                "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
+                "GIT_CONFIG_KEY_1": "http.followRedirects", "GIT_CONFIG_VALUE_1": "false"}
     try:
         p = subprocess.run(["git", *args], env=env, capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -62,7 +64,7 @@ def sync(src: Source, root: Path) -> Path:
     if src.token_env and not token:
         raise SyncError(f"{src.name}: {src.token_env} is not set")
     if (dest / ".git").is_dir():
-        _git(["-C", str(dest), "fetch", "--depth", "1", "origin", src.branch or "HEAD"], token)
+        _git(["-C", str(dest), "fetch", "--depth", "1", "--", src.url, src.branch or "HEAD"], token)
         _git(["-C", str(dest), "reset", "--hard", "FETCH_HEAD"])
     else:
         dest.parent.mkdir(parents=True, exist_ok=True)

@@ -6,6 +6,7 @@ import os
 import subprocess
 import tempfile
 import threading
+import time
 
 import httpx
 
@@ -83,13 +84,14 @@ class ClaudeCode(Model):
 
 
 class Venice(Model):
-    """A Venice model that Venice itself lists as private. Checked before the first question, not assumed."""
+    """A Venice model that Venice itself lists as private. Checked before the first question and daily, not assumed."""
     reads = frozenset({PRIVATE, PUBLIC})
+    CHECK_EVERY = 24 * 3600
 
     def __init__(self, url: str, key: str, model: str, client: httpx.Client | None = None):
         self.url, self.key, self.model = url, key, model
         self.client = client or httpx.Client(timeout=120)
-        self.checked = False
+        self.checked: float | None = None      # when Venice last said "private"
 
     def check(self):
         try:
@@ -102,10 +104,11 @@ class Venice(Model):
             raise ModelError(f"Venice has no model called {self.model}")
         if spec[self.model].get("privacy") != "private":
             raise ModelError(f"{self.model} isn't one of Venice's private models, so nothing was sent")
-        self.checked = True
+        self.checked = time.monotonic()
 
     def _call(self, prompt: str) -> str:
-        if not self.checked:
+        if self.checked is None or time.monotonic() - self.checked > self.CHECK_EVERY:
+            self.checked = None
             self.check()
         try:
             r = self.client.post(f"{self.url}/chat/completions", headers={"Authorization": f"Bearer {self.key}"}, json={

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,12 +23,26 @@ BRIEFING = re.compile(r"^(?:give me (?:my|the|a) )?(?:daily |morning )?briefing\
 NOT_FOUND = "That's not in your notes."
 
 
+def inert(text: str) -> str:
+    """Text that a chat page can show but not act on.
+
+    A note can hold text copied from anywhere, and that text can talk a model into writing an image whose
+    address contains other notes. The browser would send it on by loading the image. So in private answers
+    pictures become links, HTML stops being HTML, and code blocks lose the language that makes a page run them.
+    """
+    text = re.sub(r"!+\[", "[", text)
+    text = re.sub(r"<(?=[A-Za-z/!?])", "< ", text)
+    return re.sub(r"^([ \t\d.)>*+-]*(?:`{3,}|~{3,}))[^`\n]*$", r"\1", text, flags=re.M)
+
+
 class Brain:
     def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None,
                  house: House | None = None):
         self.s = s
         embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
         self.tiers = [PUBLIC] + ([PRIVATE] if s.private_on else [])
+        if PRIVATE not in self.tiers:
+            self._forget_private()
         self.stores = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers}
         self.models = models or {PUBLIC: ClaudeCode(s.claude_bin, s.claude_model),
                                  PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model)}
@@ -35,6 +50,14 @@ class Brain:
         self.status: dict[str, str] = {}
         self.busy = threading.Lock()
         self.memo_lock = threading.Lock()
+
+    def _forget_private(self):
+        """Switched off means gone: luwak's own copy of the vault and its index. Both are made again when it's on."""
+        for end in ("", "-wal", "-shm"):
+            (self.s.data / f"{PRIVATE}.db{end}").unlink(missing_ok=True)
+        copy = self.s.data / "sources" / PRIVATE
+        if copy.is_dir():
+            shutil.rmtree(copy)
 
     # ---- small persistent facts: last runs and today's use of each model ----
     def _memo(self, change=None) -> dict:
@@ -106,6 +129,10 @@ class Brain:
         return self.ask(text, tier)
 
     def ask(self, question: str, tier: str) -> str:
+        answer = self._ask(question, tier)
+        return inert(answer) if tier == PRIVATE else answer
+
+    def _ask(self, question: str, tier: str) -> str:
         if tier not in self.stores:
             return "The private half is switched off."
         question = question[:2000]
