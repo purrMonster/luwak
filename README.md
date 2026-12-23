@@ -3,7 +3,7 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core, house control and the briefing work and are tested. Email, finances and voice aren't
+**State on 2026-12-23:** the core, house control, the briefing and its email highlights work and are tested. Finances and voice aren't
 built yet. Nothing is deployed.
 
 ## How it works
@@ -61,6 +61,9 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_VIKUNJA_URL`, `LUWAK_VIKUNJA_TOKEN` | for tasks in the briefing | Vikunja's address, and a token that can only read tasks |
 | `LUWAK_NTFY_URL`, `LUWAK_NTFY_TOKEN`, `LUWAK_NTFY_TOPIC` | for the daily push | Topic default `luwak-briefing` |
 | `LUWAK_BRIEF_AT` | no | When the briefing is sent, default 08:00; up to four hours late after a power cut |
+| `LUWAK_MAIL_HOST`, `LUWAK_MAIL_USER`, `LUWAK_MAIL_PASSWORD` | for email highlights | IMAP over TLS, with an app password; port 993 unless `LUWAK_MAIL_PORT` says otherwise |
+| `LUWAK_MAIL_SENDERS` | no | Who always matters: addresses, or whole domains as `@example.org`, with commas between |
+| `LUWAK_MAIL_FOLDERS` | no | Default `INBOX`; commas between |
 | `LUWAK_SPEAK_KEY` | for voice | Opens `/v1/briefing/spoken` and nothing else; 24 characters or more |
 | `LUWAK_INDEX_AT` | no | When the notes are read again, default 03:30 |
 | `TZ` | no | Default UTC |

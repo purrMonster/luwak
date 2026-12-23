@@ -44,6 +44,12 @@ class Settings:
     ntfy_topic: str = "luwak-briefing"
     ntfy_token: str = ""
     speak_key: str = ""
+    mail_host: str = ""
+    mail_port: int = 993
+    mail_user: str = ""
+    mail_password: str = ""
+    mail_folders: tuple[str, ...] = ("INBOX",)
+    mail_senders: tuple[str, ...] = ()
     brief_at: str = "08:00"
     index_at: str = "03:30"
     sources: list[Source] = field(default_factory=list)
@@ -96,6 +102,10 @@ def from_env(env=os.environ) -> Settings:
         hass_url=g("HASS_URL"), hass_token=g("HASS_TOKEN"),
         vikunja_url=g("VIKUNJA_URL").rstrip("/"), vikunja_token=g("VIKUNJA_TOKEN"),
         ntfy_url=g("NTFY_URL").rstrip("/"), ntfy_topic=g("NTFY_TOPIC", "luwak-briefing"), ntfy_token=g("NTFY_TOKEN"),
+        mail_host=g("MAIL_HOST"), mail_port=int(g("MAIL_PORT", "993")),
+        mail_user=g("MAIL_USER"), mail_password=g("MAIL_PASSWORD"),
+        mail_folders=tuple(f.strip() for f in g("MAIL_FOLDERS", "INBOX").split(",") if f.strip()),
+        mail_senders=tuple(a.strip().lower() for a in g("MAIL_SENDERS").split(",") if a.strip()),
         speak_key=g("SPEAK_KEY"), brief_at=g("BRIEF_AT", "08:00"),
         index_at=g("INDEX_AT", "03:30"),
         sources=load_sources(g("SOURCES", "/config/sources.yaml")),

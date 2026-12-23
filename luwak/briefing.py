@@ -13,6 +13,8 @@ import yaml
 
 from .config import Settings
 from .house import House, HouseError
+from .mail import DAYS, Mail, MailError
+from .mail import read as read_mail
 
 log = logging.getLogger("luwak")
 QUIET_DAYS = 7       # an active project with nothing new for longer than this gets a line
@@ -24,6 +26,7 @@ class Briefing:
     day: date
     overdue: list[str] | None = None      # None: couldn't ask, or not set up. []: asked, and there are none.
     today: list[str] | None = None
+    mail: Mail | None = None
     weather: str = ""
     dead_lights: list[str] = field(default_factory=list)
     quiet: list[str] = field(default_factory=list)
@@ -38,6 +41,10 @@ class Briefing:
                 out.append(f"**{label}**\n" + "\n".join(f"- {t}" for t in items[:MAX_LIST]) + more)
         if self.overdue == [] and self.today == []:
             out.append("No tasks are due.")
+        if self.mail:
+            unread = f"{self.mail.unread or 'No'} unread in the last {DAYS} days"
+            more = f"\n- and {len(self.mail.picks) - MAX_LIST} more" if len(self.mail.picks) > MAX_LIST else ""
+            out.append(f"**Email** · {unread}" + "".join(f"\n- {p}" for p in self.mail.picks[:MAX_LIST]) + more)
         if self.dead_lights:
             out.append(f"**Lights that don't respond:** {', '.join(self.dead_lights)}")
         if self.quiet:
@@ -49,7 +56,7 @@ class Briefing:
         return "\n\n".join(out)
 
     def spoken(self) -> str:
-        """For a speaker in a shared room: counts, never the title of a task or project."""
+        """For a speaker in a shared room: counts, never a title, a subject or a name."""
         def n(k, one, many):
             return f"{k} {one if k == 1 else many}"
         out = [f"It's {self.day:%A}." + (f" {self.weather}." if self.weather else "")]
@@ -59,6 +66,9 @@ class Briefing:
             else:
                 out.append(f"{n(len(self.today), 'task is', 'tasks are')} due today"
                            + (f", and {n(len(self.overdue), 'is', 'are')} overdue." if self.overdue else "."))
+        if self.mail:
+            out.append(f"{n(len(self.mail.picks), 'email needs', 'emails need')} a look." if self.mail.picks
+                       else "No email needs a look.")
         if self.dead_lights:
             out.append(f"{n(len(self.dead_lights), 'light does not', 'lights do not')} respond.")
         if self.problems:
@@ -131,6 +141,14 @@ def build(s: Settings, house: House | None, roots: list[Path], now: datetime | N
         except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
             log.warning("briefing: tasks failed (%s)", type(exc).__name__)      # the type only: no titles in the log
             b.problems.append("your tasks")
+    if not (s.mail_host and s.mail_user and s.mail_password):
+        b.missing.append("your email")
+    else:
+        try:
+            b.mail = read_mail(s, now)
+        except MailError as exc:
+            log.warning("briefing: email failed (%s)", exc)
+            b.problems.append("your email")
     if not house:
         b.missing.append("the house")
     else:

@@ -6,10 +6,28 @@
 - [ ] Task 4: private answers through Venice
 - [x] Task 5: typed house control through Home Assistant's MCP server
 - [x] Task 6: basic briefing
-- [ ] Task 7: grinder stack · Task 8: email · Task 9: finances · Task 10: voice · Task 11: score
+- [x] Task 8: email highlights
+- [ ] Task 7: grinder stack · Task 9: finances · Task 10: voice · Task 11: score
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-23 — Email highlights
+
+**Done.** The briefing shows how much mail is unread from the last three days, and lists unread mail from senders the owner
+names and anything flagged. Spoken, it gives a count only. It stays off until the mailbox settings are in.
+
+**Decided.** Rules, not a model. Folders are opened read-only and only headers are fetched. Nothing is stored or logged.
+Subjects lose links and formatting, because strangers write them and the phone shows Markdown.
+
+**Verified.** Against a throwaway Dovecot 2.4.5 with ten made-up mails in two folders: the right ones were picked, nothing was
+marked as read, and a self-signed certificate was refused.
+
+**Not checked.** The owner's real mailbox and provider.
+
+**Next.** The mailbox, app password and senders come from the owner.
+
+— Claude
 
 ## 2026-12-23 — The basic briefing (0.2.0)
 

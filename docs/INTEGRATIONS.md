@@ -1,7 +1,7 @@
 # What luwak needs from other services
 
 Written 2026-12-23. Each section can be handed to whoever works on that service. "Read in the source" means
-checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 have been tried on test copies, not on the real services.
+checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 and 10 have been tried on test copies, not on the real services.
 
 Rules for all of them: one login per service, used only by luwak, with the least access that works. Secrets
 are typed on grinder, never into a chat or a repo. luwak runs on grinder; it is `luwak:8000` on the `proxy`
@@ -138,7 +138,9 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
 - An app password usually allows everything on the mailbox. luwak keeps it read-only in code: it opens folders read-only,
   fetches with `BODY.PEEK`, and has no code to send, move, delete or mark.
 - **Also needed from the owner:** the folders to read (default: Inbox) and the senders that always matter.
-- **Done when:** the unread count is the same before and after a briefing.
+- **What it shows:** how many are unread from the last 3 days, then unread mail from those senders and anything flagged. Sender
+  names can be forged; luwak compares the address, which is harder to forge but not impossible.
+- **Done when:** the unread count is the same before and after a briefing. This held on a test Dovecot 2.4.5 server.
 
 ## 11. Voice
 
