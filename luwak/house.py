@@ -28,6 +28,10 @@ ASK = re.compile(r"^(?:is|are)\b.*\b" + _THING + r"\b.*\b(?:on|off|docked|cleani
 ROBOT = re.compile(r"\b(?:tingu|(?:the )?(?:vacuum|hoover)(?: cleaner)?)\b")
 CLEAN = re.compile(r"^(?:clean|vacuum|hoover)\b(?: up)?")
 WHOLE = {"", "house", "home", "flat", "whole house", "whole flat", "everywhere", "everything"}
+# What script.tingu_clean_room calls each room. Tingu rejects Home Assistant's own room-clean command.
+ROOMS = {"corridor": "corridor", "pc room": "pc_room", "bedroom 2": "pc_room", "bedroom": "bedroom",
+         "living room": "living_room", "foyer": "foyer", "entrance": "foyer", "kitchen": "kitchen",
+         "dining room": "dining_room", "balcony": "balcony"}
 COLORS = {"red", "orange", "yellow", "green", "blue", "purple", "pink", "white"}
 # Words that carry no meaning of their own in a light command. Anything else left over stops it.
 FILLER = {"turn", "switch", "set", "dim", "brighten", "the", "all", "my", "in", "of", "and", "to", "at", "light", "lights",
@@ -51,8 +55,7 @@ class HomeAssistant:
     """The few tools luwak may use. Home Assistant decides which devices exist for this login."""
     PATH = "/api/mcp/assist"         # never /api/mcp, which can also serve admin tools
     LIGHTS = {"HassTurnOn", "HassTurnOff", "HassLightSet"}
-    ALLOWED = LIGHTS | {"HassVacuumStart", "HassVacuumReturnToBase", "HassVacuumCleanArea",
-                        "tingu_clean_room", "GetLiveContext"}
+    ALLOWED = LIGHTS | {"HassVacuumStart", "HassVacuumReturnToBase", "tingu_clean_room", "GetLiveContext"}
 
     def __init__(self, url: str, token: str, client: httpx.Client | None = None):
         self.url = url.rstrip("/") + self.PATH
@@ -153,13 +156,11 @@ class House:
         if room in WHOLE:
             self.ha.call("HassVacuumStart", {}, tools)
             return "I told Tingu to start cleaning."
-        tool = next((t for t in ("tingu_clean_room", "HassVacuumCleanArea") if t in tools), None)
-        if not tool:
+        if room not in ROOMS:
+            return f"I didn't understand \"{room}\". Tingu can clean: {', '.join(ROOMS)}. {NOTHING}"
+        if "tingu_clean_room" not in tools:
             raise HouseError("Home Assistant doesn't let luwak send Tingu to one room yet")
-        try:
-            self.ha.call(tool, {"area": room}, tools)
-        except HouseError as exc:
-            raise HouseError(f"{exc}. I asked for the room \"{room}\"") from exc
+        self.ha.call("tingu_clean_room", {"area": ROOMS[room]}, tools)
         return f"I told Tingu to clean the {room}."
 
     # ---- lights ----

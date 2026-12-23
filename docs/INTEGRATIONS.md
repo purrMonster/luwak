@@ -43,7 +43,7 @@ For the thread doing the update.
 - **Not to expose, though it is today:** the floodlight on the Living Room camera. "Turn on the living room lights" would
   switch it on too.
 - **Tools luwak will call, and no others:** `HassTurnOn`, `HassTurnOff`, `HassLightSet` (lights only), `HassVacuumStart`,
-  `HassVacuumReturnToBase`, `tingu_clean_room`, `HassVacuumCleanArea` (only if the script isn't offered), `GetLiveContext`.
+  `HassVacuumReturnToBase`, `tingu_clean_room`, `GetLiveContext`. Not `HassVacuumCleanArea`: Tingu rejects it.
   2026.12 lists them with the integration in front, such as `light__HassLightSet`. luwak accepts both forms.
 - **luwak's settings:** `LUWAK_HASS_URL` is `https://homeassistant.${DOMAIN}`, without a path. `LUWAK_HASS_TOKEN` is typed on grinder.
 - **Tried on 2026-12-23** against a throwaway Home Assistant 2026.12.2 with made-up devices: a non-admin's long-lived token

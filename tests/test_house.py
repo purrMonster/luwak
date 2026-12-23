@@ -66,7 +66,7 @@ def light(name, **extra):
     ("set the bedroom light to blue", [("HassLightSet", light("Bulb A", color="blue"))]),
     ("lights off", [("HassTurnOff", light("Bulb A")), ("HassTurnOff", light("Bulb B"))]),
     ("clean the kitchen", [("tingu_clean_room", {"area": "kitchen"})]),
-    ("vacuum the living room with Tingu", [("tingu_clean_room", {"area": "living room"})]),
+    ("vacuum the living room with Tingu", [("tingu_clean_room", {"area": "living_room"})]),
     ("start Tingu", [("HassVacuumStart", {})]),
     ("send Tingu home", [("HassVacuumReturnToBase", {})]),
     ("dock the vacuum", [("HassVacuumReturnToBase", {})]),
@@ -79,7 +79,7 @@ def test_commands(house, ha, text, sent):
 @pytest.mark.parametrize("text", [
     "turn off the lights except the bedroom", "turn off all lights but not the bedroom", "turn off the bedroom light at 10 pm",
     "turn on the kitchen lights", "dim the bedroom light", "dim the bedroom light to 300%", "turn the bedroom light on and off",
-    "turn off the corridor light", "pause Tingu", "mop the kitchen", "send Tingu to the balcony", "is the bedroom light on?"])
+    "turn off the corridor light", "pause Tingu", "mop the kitchen", "send Tingu to the balcony", "clean the kitchen and the bedroom", "is the bedroom light on?"])
 def test_anything_unclear_changes_nothing(house, ha, text):
     assert house.handle(text)
     assert ha.sent == []
@@ -96,10 +96,10 @@ def test_reports_what_the_lights_did(house, ha):
     assert "PC Room (Bulb B): off." in house.handle("lights off")        # one failure doesn't hide the other light
 
 
-def test_room_cleaning_without_the_script(house, ha):
-    ha.names[ha.names.index("script__tingu_clean_room")] = "vacuum__HassVacuumCleanArea"
-    house.handle("clean the kitchen")
-    assert ha.sent == [("HassVacuumCleanArea", {"area": "kitchen"})]
+def test_no_room_cleaning_without_the_script(house, ha):
+    ha.names[ha.names.index("script__tingu_clean_room")] = "vacuum__HassVacuumCleanArea"      # Tingu rejects that one
+    assert "one room yet" in house.handle("clean the kitchen")
+    assert ha.sent == []
 
 
 def test_only_lights_can_be_switched(house, ha):
