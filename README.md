@@ -3,7 +3,7 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core works and is tested. House control, the briefing, email, finances and voice aren't
+**State on 2026-12-23:** the core and house control work and are tested. The briefing, email, finances and voice aren't
 built yet. Nothing is deployed.
 
 ## How it works
@@ -57,6 +57,7 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_EMBED_URL` | no | Embedding service; without it, search is by words only |
 | `LUWAK_CLAUDE_MODEL` | no | Default `sonnet` |
 | `LUWAK_CLAUDE_DAILY`, `LUWAK_VENICE_DAILY` | no | Questions a day, default 100 each |
+| `LUWAK_HASS_URL`, `LUWAK_HASS_TOKEN` | for house control | Home Assistant's address without a path, and the token of a non-admin user |
 | `LUWAK_INDEX_AT` | no | When the notes are read again, default 03:30 |
 | `TZ` | no | Default UTC |
 

@@ -36,6 +36,8 @@ class Settings:
     venice_key: str = ""
     venice_model: str = ""
     venice_daily: int = 100
+    hass_url: str = ""
+    hass_token: str = ""
     index_at: str = "03:30"
     sources: list[Source] = field(default_factory=list)
 
@@ -84,6 +86,7 @@ def from_env(env=os.environ) -> Settings:
         claude_daily=int(g("CLAUDE_DAILY", "100")),
         venice_url=g("VENICE_URL", "https://api.venice.ai/api/v1").rstrip("/"),
         venice_key=g("VENICE_KEY"), venice_model=g("VENICE_MODEL"), venice_daily=int(g("VENICE_DAILY", "100")),
+        hass_url=g("HASS_URL"), hass_token=g("HASS_TOKEN"),
         index_at=g("INDEX_AT", "03:30"),
         sources=load_sources(g("SOURCES", "/config/sources.yaml")),
     )

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from . import notes
 from .config import PRIVATE, PUBLIC, Settings
-from .house import is_house, strip_wake
+from .house import HomeAssistant, House, is_house, strip_wake
 from .models import ClaudeCode, Model, ModelError, Venice
 from .search import Embedder, Store
 
@@ -22,13 +22,15 @@ NOT_FOUND = "That's not in your notes."
 
 
 class Brain:
-    def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None):
+    def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None,
+                 house: House | None = None):
         self.s = s
         embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
         self.tiers = [PUBLIC] + ([PRIVATE] if s.private_on else [])
         self.stores = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers}
         self.models = models or {PUBLIC: ClaudeCode(s.claude_bin, s.claude_model),
                                  PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model)}
+        self.house = house or (House(HomeAssistant(s.hass_url, s.hass_token)) if s.hass_url and s.hass_token else None)
         self.status: dict[str, str] = {}
         self.busy = threading.Lock()
         self.memo_lock = threading.Lock()
@@ -97,7 +99,7 @@ class Brain:
         if not text:
             return "Yes?"
         if is_house(text):
-            return "House control isn't connected yet, so nothing was changed."
+            return self.house.handle(text) if self.house else "House control isn't connected yet, so nothing was changed."
         if BRIEFING.match(text):
             return "The briefing isn't connected yet."
         return self.ask(text, tier)

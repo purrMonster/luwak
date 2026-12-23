@@ -70,7 +70,7 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
     @app.get("/v1/status", dependencies=[Depends(full)])
     def status():
         return {"sources": brain.status, "index": {t: st.counts() for t, st in brain.stores.items()},
-                "private": s.private_on}
+                "private": s.private_on, "house": brain.house is not None}
 
     @app.get("/v1/models", dependencies=[Depends(full)])
     def models():
