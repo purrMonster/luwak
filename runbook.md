@@ -1,7 +1,7 @@
 # luwak runbook
 
 ## Backlog
-- [ ] Task 2: public answers, 30 questions for the owner to approve, scores beside Vault Cortex
+- [ ] Task 2: public answers, scores beside Vault Cortex. Questions approved, search by words scored both ways; the rest is one command on grinder (`eval/README.md`)
 - [ ] Task 3: meowmery running again on a local node, with its vault
 - [ ] Task 4: private answers through Venice
 - [x] Task 5: typed house control through Home Assistant's MCP server
@@ -11,6 +11,18 @@
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-24 — Vault Cortex on the same questions, words only
+
+**Measured.** Right file in the top 5: luwak 14 of 15; Vault Cortex 8 of 15 as written and 11 of 15 with key words only. The same
+files and questions, both without search by meaning. That is not Vault Cortex at its best: see `eval/README.md`.
+
+**Done.** `eval/on-node.sh` runs the full comparison on grinder with one command, in a temporary container.
+
+**Not checked.** Anything by meaning, and the script on grinder itself. It was rehearsed in a sandbox, where the models can't
+be downloaded.
+
+— Claude
 
 ## 2026-12-23 — The private half, tried end to end with a made-up vault
 
