@@ -17,7 +17,7 @@ network and port **8791** on the node.
 | 5 | embedding-worker | Nothing new: confirm it runs | Search by meaning | 27 Dec |
 | 6 | Claude Code | A plan token | Public answers | 27 Dec |
 | 7 | Venice | A key with a spending cap | Private answers | 26 Dec |
-| 8 | meowmery | The vault on a local node, and a read-only copy on grinder | Private answers | 26 Dec |
+| 8 | meowmery | The vault on grinder, and a read-only token for it | Private answers | 26 Dec |
 | 9 | tabbyTally | **New:** one read-only endpoint and a key for it | Finances | 29 Dec |
 | 10 | Mailbox | An app password | Email highlights | 28 Dec |
 | 11 | Voice (Whisper, Piper, satellite) | One working room, and a call from Home Assistant to luwak | Voice | 29 Dec |
@@ -91,17 +91,16 @@ For the thread doing the update.
 - `LUWAK_VENICE_MODEL` must be a model that `GET /models` lists with `model_spec.privacy: "private"`. luwak checks this
   before the first question after each start and sends nothing otherwise.
 
-## 8. meowmery
+## 8. The vault (Forgejo and meowmery)
 
-Two parts: getting it running again (task 3), and what luwak reads from it.
+Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only reads it, straight from Forgejo.
 
-- **luwak needs:** a folder of Markdown files on grinder, mounted read-only at `/vault`, and refreshed before 03:30.
-- **Never mounted:** the export zip, or any folder from it that holds passwords or keys.
-- **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier.
-- **To run it again I need** its setup (Compose files, scripts, settings with the secrets removed) and the vault's Git repository.
-  The exact files depend on what the export holds, which I haven't seen.
-- **Done when:** the vault opens in Obsidian and saves a change to the local node, a restore from its backup works, and
-  luwak's container can read `/vault` but not write to it.
+- **luwak needs:** a Forgejo user of its own, not an admin, added to the vault with **Read** only, and a token of that user
+  with the scope `read:repository`. It goes into luwak's settings as `VAULT_TOKEN`, typed on the node.
+- **Address:** `http://forgejo:3000/<owner>/vault.git`, on the node's own Docker network.
+- **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier, so notes sent to
+  meowmery with its Private switch on never reach luwak.
+- **Done when:** luwak can fetch the vault, and a push with its token is refused.
 
 ## 9. tabbyTally (new work)
 

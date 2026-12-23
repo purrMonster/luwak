@@ -10,5 +10,6 @@ sources:
   - {name: persianPerch, tier: public, url: "https://github.com/purrMonster/persianPerch"}
   - {name: tabbyTally, tier: public, url: "https://github.com/purrMonster/tabbyTally"}
 
-  # The vault, once it is on the node. from-repo/ holds copies of the public repos above.
-  # - {name: vault, tier: private, path: /vault, exclude: ["*/from-repo/*", "journal/*"]}
+  # The vault, from Forgejo on the same node. VAULT_TOKEN is a token of luwak's own Forgejo user, read access only.
+  # from-repo/ holds copies of the public repos above.
+  # - {name: vault, tier: private, url: "http://forgejo:3000/OWNER/vault.git", token_env: VAULT_TOKEN, exclude: ["*/from-repo/*", "journal/*"]}

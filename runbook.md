@@ -10,6 +10,20 @@
 
 ---
 
+## 2026-12-23 — Image publishing; the vault comes from Forgejo
+
+**Done.** A tag such as `v0.1.0` runs the tests and publishes `ghcr.io/purrmonster/luwak`. The run's summary shows the line to
+pin. luwak will read the vault from Forgejo on grinder with a read-only token, instead of from a mounted folder. The code
+could already do that; the docs and the example now say so.
+
+**Since the first entry.** GitHub's CI has built the real Dockerfile, `apt-get` step included, and started the image.
+
+**Not checked.** The release workflow needs a tag to run. The same file has published meowmery's image.
+
+**Next.** The owner tags `v0.1.0`, then a pull request in purrbrews-containers puts luwak on grinder.
+
+— Claude
+
 ## 2026-12-23 — Draft questions, first search score
 
 **Done.** `eval/public.yaml`: 15 questions with an answer and 5 without. Claude wrote them, so they wait for the owner's
