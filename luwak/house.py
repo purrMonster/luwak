@@ -107,13 +107,14 @@ class HomeAssistant:
         return data
 
     def state(self, tools: dict[str, str]) -> list[dict]:
-        """Lights and vacuums as Home Assistant sees them now."""
-        text = str(self.call("GetLiveContext", {"domain": ["light", "vacuum"]}, tools).get("result") or "")
+        """Lights, vacuums and the weather as Home Assistant sees them now."""
+        text = str(self.call("GetLiveContext", {"domain": ["light", "vacuum", "weather"]}, tools).get("result") or "")
         try:
             items = yaml.safe_load(text[text.index("\n- "):])
             return [{"name": str(i["names"]), "domain": i["domain"], "state": str(i.get("state")),
                      "areas": [a.strip() for a in str(i.get("areas") or "").split(",") if a.strip()],
-                     "percent": (i.get("attributes") or {}).get("brightness_pct")} for i in items]
+                     "percent": (i.get("attributes") or {}).get("brightness_pct"),
+                     "temperature": (i.get("attributes") or {}).get("temperature")} for i in items]
         except (ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError) as exc:
             raise HouseError("Home Assistant gave a device list I can't read") from exc
 
@@ -131,6 +132,17 @@ class House:
             return self._lights(low, tools)
         except HouseError as exc:
             return f"That didn't work: {exc}."
+
+    def overview(self) -> tuple[str, list[str]]:
+        """The weather in words, and the lights that Home Assistant can't reach. For the briefing."""
+        now, weather = self.ha.state(self.ha.tools()), ""
+        for d in now:
+            if d["domain"] == "weather" and d["state"] not in ("unavailable", "unknown"):
+                weather = d["state"].replace("partlycloudy", "partly cloudy").replace("-", " ").capitalize()
+                if d["temperature"] is not None:
+                    weather += f", {round(float(d['temperature']))} degrees"
+                break
+        return weather, [self._label(d) for d in now if d["domain"] == "light" and d["state"] == "unavailable"]
 
     # ---- Tingu ----
     def _robot(self, low: str, tools: dict) -> str:

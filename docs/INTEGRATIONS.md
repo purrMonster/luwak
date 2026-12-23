@@ -1,7 +1,7 @@
 # What luwak needs from other services
 
 Written 2026-12-23. Each section can be handed to whoever works on that service. "Read in the source" means
-checked in that version's code; "seen live" means checked on the running service. Only section 1 has been tried, on a test copy.
+checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 have been tried on test copies, not on the real services.
 
 Rules for all of them: one login per service, used only by luwak, with the least access that works. Secrets
 are typed on grinder, never into a chat or a repo. luwak runs on grinder; it is `luwak:8000` on the `proxy`
@@ -59,7 +59,7 @@ For the thread doing the update.
 - **Token:** made by the owner in Settings → API tokens, with one permission: **Tasks → Read all**. No write, no projects.
 - **Call:** `GET /api/v2/tasks?filter=done = false&page=1&per_page=50`. luwak reads `items[].title`, `due_date`, `done`
   and `total_pages`.
-- **Done when:** that call returns 200, and a `POST` to `/api/v2/projects/<id>/tasks` with the same token is refused.
+- **Done when:** that call returns 200, and a `POST` to `/api/v2/projects/<id>/tasks` with the same token is refused. Both held on a test copy of 2.8.0.
 
 ## 3. ntfy
 
@@ -67,7 +67,7 @@ For the thread doing the update.
 - Added on sieve in `ntfy/secrets.env.local`, comma-separated after anything already there:
   `NTFY_EXTRA_USERS` `luwak:<bcrypt hash>:user` · `NTFY_EXTRA_ACCESS` `luwak:luwak-briefing:wo` · `NTFY_EXTRA_TOKENS` `luwak:tk_…:luwak`
 - The phone subscribes to the topic as the existing admin user.
-- **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either.
+- **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either. All held on a test copy of 2.38.1.
 
 ## 4. Open WebUI
 
@@ -147,6 +147,6 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
 - Home Assistant's pipeline for the room uses the built-in **Home Assistant** agent, that node's Whisper and that node's Piper.
   No cloud agent on any pipeline with a microphone.
 - **From Home Assistant to luwak:** cellar may reach grinder's port 8791, and nothing else new may. The call is
-  `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. luwak gets this in task 6.
+  `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. Built; the key is `LUWAK_SPEAK_KEY`.
 - luwak supplies the two Home Assistant files (sentences, and the call) in task 10.
 - **Done when:** "turn off the bedroom light" and "brief me" both work by voice with the internet unplugged.

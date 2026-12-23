@@ -6,9 +6,10 @@ import logging
 import re
 import threading
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import notes
+from . import briefing, notes
 from .config import PRIVATE, PUBLIC, Settings
 from .house import HomeAssistant, House, is_house, strip_wake
 from .models import ClaudeCode, Model, ModelError, Venice
@@ -101,7 +102,7 @@ class Brain:
         if is_house(text):
             return self.house.handle(text) if self.house else "House control isn't connected yet, so nothing was changed."
         if BRIEFING.match(text):
-            return "The briefing isn't connected yet."
+            return self.briefing().text()
         return self.ask(text, tier)
 
     def ask(self, question: str, tier: str) -> str:
@@ -134,6 +135,12 @@ class Brain:
     def _list(items) -> str:
         return "\n".join(dict.fromkeys(f"- `{p.source}/{p.path}` · {p.heading}" for p in items))
 
+    def briefing(self) -> briefing.Briefing:
+        # Project cards are read from public sources only, so a push to the phone holds nothing from the vault.
+        roots = [Path(x.path) if x.path else self.s.data / "sources" / PUBLIC / x.name
+                 for x in self.s.sources if x.tier == PUBLIC]
+        return briefing.build(self.s, self.house, roots, self.now())
+
     # ---- clock ----
     def due(self, job: str, at: str, grace_h: float) -> bool:
         """True once a day at or after `at`. A power cut delays a job instead of losing it, within `grace_h`."""
@@ -153,8 +160,15 @@ class Brain:
 
     def run_clock(self, stop: threading.Event):
         self.reindex()
+        tries, wait = 0, 0
         while not stop.wait(20):
             try:
+                # Late the same morning is better than never, so a power cut or a sleeping ntfy only delays it.
+                if self.s.ntfy_url and self.s.ntfy_token and self.due("briefing", self.s.brief_at, 4):
+                    tries, wait = 12, 0
+                if tries and wait <= 0:
+                    tries, wait = (0, 0) if briefing.push(self.s, self.briefing()) else (tries - 1, 15)
+                wait -= 1
                 if self.due("index", self.s.index_at, 20):
                     self.reindex()
             except Exception:                       # the clock must survive one bad day

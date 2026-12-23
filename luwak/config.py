@@ -38,6 +38,13 @@ class Settings:
     venice_daily: int = 100
     hass_url: str = ""
     hass_token: str = ""
+    vikunja_url: str = ""
+    vikunja_token: str = ""
+    ntfy_url: str = ""
+    ntfy_topic: str = "luwak-briefing"
+    ntfy_token: str = ""
+    speak_key: str = ""
+    brief_at: str = "08:00"
     index_at: str = "03:30"
     sources: list[Source] = field(default_factory=list)
 
@@ -87,6 +94,9 @@ def from_env(env=os.environ) -> Settings:
         venice_url=g("VENICE_URL", "https://api.venice.ai/api/v1").rstrip("/"),
         venice_key=g("VENICE_KEY"), venice_model=g("VENICE_MODEL"), venice_daily=int(g("VENICE_DAILY", "100")),
         hass_url=g("HASS_URL"), hass_token=g("HASS_TOKEN"),
+        vikunja_url=g("VIKUNJA_URL").rstrip("/"), vikunja_token=g("VIKUNJA_TOKEN"),
+        ntfy_url=g("NTFY_URL").rstrip("/"), ntfy_topic=g("NTFY_TOPIC", "luwak-briefing"), ntfy_token=g("NTFY_TOKEN"),
+        speak_key=g("SPEAK_KEY"), brief_at=g("BRIEF_AT", "08:00"),
         index_at=g("INDEX_AT", "03:30"),
         sources=load_sources(g("SOURCES", "/config/sources.yaml")),
     )
@@ -94,6 +104,9 @@ def from_env(env=os.environ) -> Settings:
         raise ValueError("LUWAK_API_KEY must be set and at least 24 characters")
     if not s.owners:
         raise ValueError("LUWAK_OWNERS must name the Open WebUI account that may use luwak")
-    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", s.index_at):
-        raise ValueError("LUWAK_INDEX_AT must be a time such as 03:30")
+    for name, at in (("LUWAK_INDEX_AT", s.index_at), ("LUWAK_BRIEF_AT", s.brief_at)):
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
+            raise ValueError(f"{name} must be a time such as 03:30")
+    if s.speak_key and (len(s.speak_key) < 24 or s.speak_key == s.api_key):
+        raise ValueError("LUWAK_SPEAK_KEY must be at least 24 characters and differ from LUWAK_API_KEY")
     return s
