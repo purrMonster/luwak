@@ -20,9 +20,9 @@ Python 3.13, FastAPI and SQLite in one container, used through Open WebUI.
 | Area | State | Evidence |
 |---|---|---|
 | Code | Core only: reading notes, search, the two models, the API | [runbook](runbook.md) |
-| Release | None | |
+| Release | None yet; a version tag publishes the image | `.github/workflows/release.yml` |
 | Deployment | Not deployed | |
-| Tests / CI | 74 tests pass locally; the workflow has not run yet | `tests/`, `.github/workflows/ci.yml` |
+| Tests / CI | 75 tests; CI also builds and starts the image | `tests/`, `.github/workflows/ci.yml` |
 
 ## Open points
 See the backlog in the [runbook](runbook.md), and [what other services must provide](docs/INTEGRATIONS.md).
