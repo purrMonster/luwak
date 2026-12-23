@@ -1,7 +1,7 @@
-# DRAFT questions, written by Claude on 2026-12-23. Not approved by the owner yet: until then the scores mean little.
+# Written by Claude and approved by the owner on 2026-12-23.
 # `files` = where the answer is (any one counts). `expect` = the answer a person marks against. No `files` = not in the notes.
 tier: public
-approved: false
+approved: true
 questions:
   - {id: p01, q: "Which machine did we move Home Assistant to?", expect: "cellar, from mochaPot (2026-11-22)", files: [purrbrews-containers/runbook.md, purrbrews-containers/docs/hardware.md, purrbrews-containers/nodes/cellar/README.md]}
   - {id: p02, q: "What stops working if percolator goes down?", expect: "Sign-in and everything behind Authelia, the household apps, mail", files: [purrbrews-containers/docs/hardware.md, purrbrews-containers/nodes/percolator/README.md]}

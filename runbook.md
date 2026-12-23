@@ -20,7 +20,9 @@ file that does hold p13's answer was added to its list. Missed: p07, publishing 
 
 **Not checked.** Search by meaning (the model couldn't be downloaded where this was built), answers, Vault Cortex.
 
-**Next.** The owner approves or edits the questions. Then score by meaning on grinder, answers, and the baseline.
+**Approved.** The owner approved the 20 questions on 2026-12-23, after this score.
+
+**Next.** Score by meaning on grinder, answers, and the baseline.
 
 — Claude
 
