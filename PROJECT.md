@@ -19,10 +19,10 @@ Python 3.13, FastAPI and SQLite in one container, used through Open WebUI.
 ## Current state
 | Area | State | Evidence |
 |---|---|---|
-| Code | Core only: reading notes, search, the two models, the API | [runbook](runbook.md) |
-| Release | None yet; a version tag publishes the image | `.github/workflows/release.yml` |
-| Deployment | Not deployed | |
-| Tests / CI | 75 tests; CI also builds and starts the image | `tests/`, `.github/workflows/ci.yml` |
+| Code | Reading notes, search, the two models, the API, house control | [runbook](runbook.md) |
+| Release | 0.1.0, without house control; a version tag publishes the image | `.github/workflows/release.yml` |
+| Deployment | Not deployed; a stack for grinder waits in the fleet repo | [PR 129](https://github.com/purrMonster/purrbrews-containers/pull/129) |
+| Tests / CI | 103 tests; CI also builds and starts the image | `tests/`, `.github/workflows/ci.yml` |
 
 ## Open points
 See the backlog in the [runbook](runbook.md), and [what other services must provide](docs/INTEGRATIONS.md).
