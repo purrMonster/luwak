@@ -45,7 +45,12 @@ def main():
         print(brain.reindex())
     print(brain.stores[tier].counts())
     real = [q for q in qs if q.get("files")]
-    for mode in ("keyword", "meaning", "hybrid"):
+    modes = ("keyword", "meaning", "hybrid") if brain.stores[tier].counts()["with_meaning"] else ("keyword",)
+    if len(modes) == 1:
+        print("search by meaning is off, so only words are scored")
+    if not data.get("approved"):
+        print("these questions are a draft the owner hasn't approved")
+    for mode in modes:
         t1, t5, mrr, missed = score_search(brain, tier, real, mode)
         print(f"{mode:8} right file first {t1}/{len(real)} · in top 5 {t5}/{len(real)} · MRR {mrr:.2f} · missed {missed}")
     if args.answers:

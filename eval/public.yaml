@@ -1,0 +1,25 @@
+# DRAFT questions, written by Claude on 2026-12-23. Not approved by the owner yet: until then the scores mean little.
+# `files` = where the answer is (any one counts). `expect` = the answer a person marks against. No `files` = not in the notes.
+tier: public
+approved: false
+questions:
+  - {id: p01, q: "Which machine did we move Home Assistant to?", expect: "cellar, from mochaPot (2026-11-22)", files: [purrbrews-containers/runbook.md, purrbrews-containers/docs/hardware.md, purrbrews-containers/nodes/cellar/README.md]}
+  - {id: p02, q: "What stops working if percolator goes down?", expect: "Sign-in and everything behind Authelia, the household apps, mail", files: [purrbrews-containers/docs/hardware.md, purrbrews-containers/nodes/percolator/README.md]}
+  - {id: p03, q: "How many daily, weekly and monthly backups do we keep?", expect: "7 daily, 4 weekly, 12 monthly", files: [purrbrews-containers/stacks/backup/restic/README.md]}
+  - {id: p04, q: "Why don't the ThinkCentres use M.2 SATA drives to boot?", expect: "They don't boot from M.2 SATA", files: [purrbrews-containers/runbook.md, purrbrews-containers/docs/hardware.md]}
+  - {id: p05, q: "Why did I need a stopgap for the WiZ bulbs?", expect: "They need signed commands", files: [purrbrews-containers/runbook.md, purrbrews-containers/stacks/home/homeassistant/README.md]}
+  - {id: p06, q: "Which speech-to-text model do we start with, and what if it's too slow?", expect: "Whisper base-int8; drop to tiny-int8", files: [purrbrews-containers/docs/voice.md]}
+  - {id: p07, q: "How do I let another service publish to ntfy?", expect: "Add it to the NTFY_EXTRA_* lines, then run setup-secrets and bring ntfy up", files: [purrbrews-containers/stacks/monitoring/ntfy/README.md]}
+  - {id: p08, q: "What accuracy does the model need before pourOver may use it?", expect: "100% valid, at least 90% exact, 0 wrong deletes, 0 writes from questions", files: [pourOver/README.md, pourOver/PROJECT.md]}
+  - {id: p09, q: "What is the next step to get persianPerch running?", expect: "The owner's rollout, from step A1 (Komodo's read-only key)", files: [persianPerch/PROJECT.md, persianPerch/runbook.md, persianPerch/integration/ROLLOUT.md]}
+  - {id: p10, q: "Does the file watcher in persianPerch read what is inside the files?", expect: "No: names and change types only", files: [persianPerch/docs/adr/0010-pounce-names-only-events-over-the-kitten-report.md, persianPerch/PROJECT.md, persianPerch/runbook.md]}
+  - {id: p11, q: "Which banks can tabbyTally read emails from?", expect: "HDFC, ICICI card and part of Axis", files: [tabbyTally/PROJECT.md, tabbyTally/ledger/README.md, tabbyTally/README.md]}
+  - {id: p12, q: "Has tabbyTally read a real mailbox yet?", expect: "No (as of 2026-12-23)", files: [tabbyTally/PROJECT.md, tabbyTally/docs/processing/RUNBOOK.md]}
+  - {id: p13, q: "What was split between meowGram release 2 and 2.1?", expect: "R2 is the API only; R2.1 is channels and groups", files: [meowGram/docs/releases/release-2/log/2026-10-20-scope-split.md, meowGram/PROJECT.md, meowGram/runbook.md, meowGram/docs/releases/release-2.1/README.md]}
+  - {id: p14, q: "How does a new machine get my SSH keys?", expect: "One command from the bootstrap server; it pins the TLS key, then syncs on a timer", files: [purrbrews-bootstrap/README.md]}
+  - {id: p15, q: "Can purrCafe change my budget?", expect: "No, the budget is never edited", files: [purrCafe/README.md, purrCafe/docs/CONFIGURATION.md]}
+  - {id: n01, q: "What did the UPS for grinder cost?", expect: "Not in the notes"}
+  - {id: n02, q: "When does my home internet contract end?", expect: "Not in the notes"}
+  - {id: n03, q: "Which camera did we choose for the balcony?", expect: "Not in the notes"}
+  - {id: n04, q: "What is the meowGram app's rating in the Play Store?", expect: "Not in the notes"}
+  - {id: n05, q: "How much electricity does the fleet use each month?", expect: "Not in the notes"}

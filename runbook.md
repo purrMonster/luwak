@@ -10,6 +10,20 @@
 
 ---
 
+## 2026-12-23 — Draft questions, first search score
+
+**Done.** `eval/public.yaml`: 15 questions with an answer and 5 without. Claude wrote them, so they wait for the owner's
+approval. The 10 private ones must come from the owner: the build agent doesn't read the vault.
+
+**Measured (draft questions, search by words only).** Right file first: 8 of 15. In the top 5: 14 of 15; it was 13 until a
+file that does hold p13's answer was added to its list. Missed: p07, publishing to ntfy.
+
+**Not checked.** Search by meaning (the model couldn't be downloaded where this was built), answers, Vault Cortex.
+
+**Next.** The owner approves or edits the questions. Then score by meaning on grinder, answers, and the baseline.
+
+— Claude
+
 ## 2026-12-23 — Core built from the draft
 
 **Context.** The owner approved an 11-task order and said to start building. Private notes, email, finances and voice all
