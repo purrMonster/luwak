@@ -24,6 +24,29 @@ be downloaded.
 
 — Claude
 
+## 2026-12-23 — The private half, tried end to end with a made-up vault
+
+**Done.** Most of it existed. This closes what was still open:
+- **A private answer can't make the browser send notes away.** A note can hold text copied from anywhere, and that text can talk
+  a model into writing a picture whose address contains other notes. Pictures become links, HTML stays text, and code blocks
+  lose their language, because Open WebUI runs some of them.
+- Venice is asked every day, not only once per start, whether its model is still private.
+- Switched off means gone: luwak deletes its copy of the vault and the private index at the next start.
+- The Forgejo token isn't sent on if the address redirects, and a changed vault address takes effect.
+- **A leak in our own instructions.** `docs/INTEGRATIONS.md` allowed another model for Open WebUI's titles and tags. That would
+  have sent private answers to a cloud model. It now says to turn them off.
+
+**Verified.** luwak against a real Git server (Gitea 28.5.0) with a private made-up vault and a read-only user, a stand-in for
+Venice and one for Claude. The private question was answered from the vault; Claude was sent none of it. Notes marked private,
+the journal and `from-repo/` weren't sent anywhere. A model listed as anonymized got nothing. The token was refused
+when it pushed, and was in no file or log. Each new test fails without its change.
+
+**Not checked.** A real Venice answer, Forgejo itself (its registry refuses this machine), the real vault, Open WebUI.
+
+**Next.** The settings for grinder are in the fleet repo. The owner's 10 private questions are still needed for a score.
+
+— Claude
+
 ## 2026-12-23 — Email highlights
 
 **Done.** The briefing shows how much mail is unread from the last three days, and lists unread mail from senders the owner

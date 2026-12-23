@@ -75,7 +75,11 @@ For the thread doing the update.
 - **One custom header on that connection only:** `X-OpenWebUI-User-Email: {{USER_EMAIL}}`. luwak answers nobody
   without it. Set this way, no other connection receives the address (read in the source of v0.13.4).
 - Set it in the admin page: Open WebUI keeps connections in its database, so environment values may be ignored after the first start.
-- Turn off title, tag and follow-up generation, or point them at another model. luwak answers those requests with an empty result.
+- **Turn off** every task under Settings → Admin → Interface → Generation: titles, tags, follow-ups, autocomplete, retrieval and web
+  search queries. They send the chat, private answers included, to the task model. Never give them another model: LiteLLM's
+  is a cloud model. Left on "Current Model" they reach luwak, which answers with an empty result.
+- **One chat, one model.** Changing the model inside a chat sends that model the whole chat so far. luwak ignores the earlier
+  messages; LiteLLM's model would read them. Start a new chat after private answers.
 - **Done when:** `luwak-public` appears in the model list for the owner, and another account gets "luwak only answers its owner."
 
 ## 5. embedding-worker
@@ -93,7 +97,9 @@ For the thread doing the update.
 
 - An API key for inference only, with a spending cap: `LUWAK_VENICE_KEY`.
 - `LUWAK_VENICE_MODEL` must be a model that `GET /models` lists with `model_spec.privacy: "private"`. luwak checks this
-  before the first question after each start and sends nothing otherwise.
+  before the first question after each start and once a day, and sends nothing otherwise.
+- Venice says it keeps no prompts or answers of its private models, only details such as the time, the model and the size
+  ([its privacy page](https://docs.venice.ai/overview/privacy), read on 2026-12-23).
 
 ## 8. The vault (Forgejo and meowmery)
 
@@ -104,7 +110,9 @@ Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only re
 - **Address:** `http://forgejo:3000/<owner>/vault.git`, on the node's own Docker network.
 - **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier, so notes sent to
   meowmery with its Private switch on never reach luwak.
-- **Done when:** luwak can fetch the vault, and a push with its token is refused.
+- **Left out by the example settings:** `journal/`, and `from-repo/`, which repeats the public repos.
+- **Done when:** luwak can fetch the vault, and a push with its token is refused. This held on a test Gitea 28.5.0, the
+  project Forgejo came from, with a made-up vault.
 
 ## 9. tabbyTally (new work)
 
