@@ -1,0 +1,42 @@
+# Tests and an image build on every pull request. Nothing is published here.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e '.[dev]'
+      - run: pytest
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t luwak:ci .
+      - name: It starts and reports healthy
+        run: |
+          printf 'sources: []\n' > /tmp/sources.yaml
+          docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 -v /tmp/sources.yaml:/config/sources.yaml:ro \
+            -e LUWAK_API_KEY=not-a-secret-used-only-in-ci -e LUWAK_OWNERS=owner@example.test luwak:ci
+          for _ in $(seq 20); do curl -fs localhost:8791/healthz && exit 0; sleep 1; done
+          docker logs luwak; exit 1

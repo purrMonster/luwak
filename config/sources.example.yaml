@@ -1,0 +1,14 @@
+# What luwak reads. Copy to sources.yaml. Every source must say its tier:
+#   public   answered by Claude      private   answered only by a Venice private model
+# Notes with `private: true` or `local_only: true` in their properties are never read, in either tier.
+sources:
+  - {name: purrbrews-containers, tier: public, url: "https://github.com/purrMonster/purrbrews-containers", exclude: ["deprecated/*"]}
+  - {name: purrbrews-bootstrap, tier: public, url: "https://github.com/purrMonster/purrbrews-bootstrap"}
+  - {name: meowGram, tier: public, url: "https://github.com/purrMonster/meowGram"}
+  - {name: pourOver, tier: public, url: "https://github.com/purrMonster/pourOver", exclude: ["docs/later/*"]}
+  - {name: purrCafe, tier: public, url: "https://github.com/purrMonster/purrCafe"}
+  - {name: persianPerch, tier: public, url: "https://github.com/purrMonster/persianPerch"}
+  - {name: tabbyTally, tier: public, url: "https://github.com/purrMonster/tabbyTally"}
+
+  # The vault, once it is on the node. from-repo/ holds copies of the public repos above.
+  # - {name: vault, tier: private, path: /vault, exclude: ["*/from-repo/*", "journal/*"]}

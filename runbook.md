@@ -1,0 +1,41 @@
+# luwak runbook
+
+## Backlog
+- [ ] Task 2: public answers, 30 questions for the owner to approve, scores beside Vault Cortex
+- [ ] Task 3: meowmery running again on a local node, with its vault
+- [ ] Task 4: private answers through Venice
+- [ ] Task 5: typed house control through Home Assistant's MCP server
+- [ ] Task 6: basic briefing · Task 7: grinder stack · Task 8: email · Task 9: finances · Task 10: voice · Task 11: score
+- [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
+
+---
+
+## 2026-12-23 — Core built from the draft
+
+**Context.** The owner approved an 11-task order and said to start building. Private notes, email, finances and voice all
+stay in v0. The Home Assistant update is handled elsewhere. Getting meowmery running again is part of this work.
+
+**Decided.**
+- Kept the draft's note reader, search, models and API; they were sound. Left out its house and briefing code: the house
+  part used Home Assistant's conversation API, and MCP was chosen since. Both return in their own tasks.
+- Both models answer only the owner, not just the private one: public answers use his personal Claude plan.
+- A house command typed before house control exists gets "isn't connected yet". It never becomes a question for a model.
+
+**Fixed in the draft.**
+- A note marked private was still read if its file began with a byte-order mark or blank line, wrote the flag as `Private`,
+  or never closed its properties block.
+- A public folder could overlap the vault, and a source needing a token could be called public. Both now stop the start.
+- A change of embedding model would have stopped luwak from starting.
+
+**Verified.** 74 tests pass. In a container (read-only, no extra rights, 300 MB limit) it read the 7 public repos into 2,140
+passages, used about 100 MB and reported healthy. A question found notes and said that Claude Code isn't signed in.
+
+**Not checked.** A real answer from Claude or Venice; search by meaning; Open WebUI. The Dockerfile's `apt-get` step couldn't
+run where this was built (that host is blocked), so the test image used a base that already includes git. Search quality
+isn't measured: for "Which node runs ntfy?" the right page came third.
+
+**Undo.** Nothing is deployed. Drop the branch.
+
+**Where we stopped / next step.** Task 2: the question set and the scores.
+
+— Claude

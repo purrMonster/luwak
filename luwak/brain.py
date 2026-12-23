@@ -1,0 +1,159 @@
+"""Decides what a message is and answers it. Questions reach a model; house and briefing requests never do."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from . import notes
+from .config import PRIVATE, PUBLIC, Settings
+from .house import is_house, strip_wake
+from .models import ClaudeCode, Model, ModelError, Venice
+from .search import Embedder, Store
+
+log = logging.getLogger("luwak")
+CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+BRIEFING = re.compile(r"^(?:give me (?:my|the|a) )?(?:daily |morning )?briefing\W*$|^good morning\W*$|"
+                      r"^what(?:'s| is)? (?:matters|due|on) (?:for )?today\W*$|^brief me\W*$", re.I)
+NOT_FOUND = "That's not in your notes."
+
+
+class Brain:
+    def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None):
+        self.s = s
+        embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
+        self.tiers = [PUBLIC] + ([PRIVATE] if s.private_on else [])
+        self.stores = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers}
+        self.models = models or {PUBLIC: ClaudeCode(s.claude_bin, s.claude_model),
+                                 PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model)}
+        self.status: dict[str, str] = {}
+        self.busy = threading.Lock()
+        self.memo_lock = threading.Lock()
+
+    # ---- small persistent facts: last runs and today's use of each model ----
+    def _memo(self, change=None) -> dict:
+        file = self.s.data / "state.json"
+        with self.memo_lock:
+            try:
+                d = json.loads(file.read_text())
+            except (OSError, ValueError):
+                d = {}
+            if change:
+                change(d)
+                tmp = file.with_suffix(".tmp")
+                tmp.write_text(json.dumps(d))
+                tmp.replace(file)
+            return d
+
+    def _spend(self, tier: str) -> bool:
+        limit = self.s.claude_daily if tier == PUBLIC else self.s.venice_daily
+        today, ok = str(self.now().date()), []
+
+        def change(d):
+            use = d.setdefault("use", {}).setdefault(tier, {})
+            n = use.get(today, 0)
+            if n < limit:
+                d["use"][tier] = {today: n + 1}
+                ok.append(1)
+        self._memo(change)
+        return bool(ok)
+
+    def now(self) -> datetime:
+        return datetime.now(ZoneInfo(self.s.tz))
+
+    # ---- index ----
+    def reindex(self) -> dict:
+        if not self.busy.acquire(blocking=False):
+            return {"busy": True}
+        try:
+            for tier, store in self.stores.items():
+                mine = [x for x in self.s.sources if x.tier == tier]
+                store.drop_except({x.name for x in mine})
+                for src in mine:
+                    try:
+                        folder = notes.sync(src, self.s.data / "sources" / tier)
+                        items = notes.read_source(src, folder)
+                        if not items:            # an empty mount must not wipe a good index
+                            raise notes.SyncError(f"{src.name}: no notes found, kept the old index")
+                        got = store.replace(src.name, items)
+                        self.status[src.name] = "ok"
+                        log.info("indexed %s: %s passages %s", src.name, len(items), got)
+                    except (notes.SyncError, OSError) as exc:
+                        self.status[src.name] = "failed: kept the last good copy"
+                        log.warning("source %s: %s", src.name, exc)
+                problem = store.fill_vectors()
+                self.status[f"meaning ({tier})"] = problem or ("ok" if store.embed else "off")
+            self._memo(lambda d: d.update(indexed=self.now().isoformat()))
+            return dict(self.status)
+        finally:
+            self.busy.release()
+
+    # ---- messages ----
+    def reply(self, text: str, tier: str) -> str:
+        text = strip_wake(text)
+        if not text:
+            return "Yes?"
+        if is_house(text):
+            return "House control isn't connected yet, so nothing was changed."
+        if BRIEFING.match(text):
+            return "The briefing isn't connected yet."
+        return self.ask(text, tier)
+
+    def ask(self, question: str, tier: str) -> str:
+        if tier not in self.stores:
+            return "The private half is switched off."
+        question = question[:2000]
+        hits = self.stores[tier].search(question)
+        if tier == PRIVATE:      # the private side may also read the public notes; never the other way round
+            hits = sorted(hits + self.stores[PUBLIC].search(question), key=lambda h: -h.score)[:10]
+        if not hits:
+            return NOT_FOUND
+        if not self._spend(tier):
+            return "I've reached today's limit for this model. It resets at midnight."
+        found = [h.passage for h in hits]
+        try:
+            raw = self.models[tier].answer(question, found)
+        except ModelError as exc:
+            return f"I found notes but couldn't answer: {exc}.\n\nClosest notes:\n{self._list(found[:3])}"
+        used = list(dict.fromkeys(int(n) for m in CITE.findall(raw) for n in re.split(r"\s*,\s*", m)
+                                  if 1 <= int(n) <= len(found)))
+        if "NOT_IN_NOTES" in raw or not used:
+            # An answer without a source is treated as a guess, however good it sounds.
+            return f"{NOT_FOUND}\n\nClosest notes:\n{self._list(found[:3])}"
+        order = {n: i for i, n in enumerate(used, 1)}
+        body = CITE.sub(lambda m: "".join(f"[{order[int(n)]}]" for n in re.split(r"\s*,\s*", m[1]) if int(n) in order), raw)
+        return f"{body}\n\n**Sources**\n" + "\n".join(
+            f"[{i}] `{found[n - 1].source}/{found[n - 1].path}` · {found[n - 1].heading}  " for n, i in order.items())
+
+    @staticmethod
+    def _list(items) -> str:
+        return "\n".join(dict.fromkeys(f"- `{p.source}/{p.path}` · {p.heading}" for p in items))
+
+    # ---- clock ----
+    def due(self, job: str, at: str, grace_h: float) -> bool:
+        """True once a day at or after `at`. A power cut delays a job instead of losing it, within `grace_h`."""
+        now = self.now()
+        h, m = map(int, at.split(":"))
+        start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if not start <= now < start + timedelta(hours=grace_h):
+            return False
+        ok = []
+
+        def change(d):
+            if d.get(f"ran_{job}") != str(now.date()):
+                d[f"ran_{job}"] = str(now.date())
+                ok.append(1)
+        self._memo(change)
+        return bool(ok)
+
+    def run_clock(self, stop: threading.Event):
+        self.reindex()
+        while not stop.wait(20):
+            try:
+                if self.due("index", self.s.index_at, 20):
+                    self.reindex()
+            except Exception:                       # the clock must survive one bad day
+                log.exception("clock")
