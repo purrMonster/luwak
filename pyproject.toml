@@ -1,6 +1,6 @@
 [project]
 name = "luwak"
-version = "0.2.2"
+version = "0.3.0"
 description = "Ask your own notes, run the house, hear what matters today"
 requires-python = ">=3.13"
 dependencies = [

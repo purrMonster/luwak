@@ -27,7 +27,7 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
   again every day.
 - A source without a clear privacy level, or a public folder that overlaps a private one, stops luwak from starting.
 - Notes marked `private: true` or `local_only: true` are never read.
-- House commands and briefing requests never reach a model. Earlier messages in a chat aren't sent either.
+- House commands, briefing requests and questions about your money never reach a model. Earlier messages in a chat aren't sent either.
 - "Turn them on again" works right after a house command in the same chat. If it isn't clear what "them" is, nothing is changed.
   Questions still stand alone, so ask each one in full.
 - "Which model are you?" and "status" are answered by luwak itself.

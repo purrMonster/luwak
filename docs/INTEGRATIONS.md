@@ -144,6 +144,9 @@ Built in [tabbyTally PR 5](https://github.com/purrMonster/tabbyTally/pull/5); ev
   under a name it doesn't know; the fleet's stack tells it this one.
 - **What it shows:** the balance and its lowest point, spending, what is due, limits that are 80% spent, and how many bank
   emails need a look. Spoken, only how many payments or dates are coming up.
+- **In the chat:** "how much did I spend this month?", "what's my balance?", "which bills are due?" and "what are my limits?" are
+  answered from the same numbers, without a model. A category, a shop or last month isn't in them, and luwak says so. Chat only:
+  amounts are never spoken (owner, 2026-12-24).
 - **Also:** a published 0.1.0 image, a stack on a node, and a real mailbox connected.
 - **Done when:** the key gets 200 on `/api/briefing` and 401 on `/api/entries`, and the numbers match the web page.
 
