@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -13,6 +14,10 @@ import yaml
 
 from .config import Settings
 from .house import House, HouseError
+from .mail import DAYS, Mail, MailError
+from .mail import read as read_mail
+from .money import Money, MoneyError
+from .money import read as read_money
 
 log = logging.getLogger("luwak")
 QUIET_DAYS = 7       # an active project with nothing new for longer than this gets a line
@@ -24,6 +29,8 @@ class Briefing:
     day: date
     overdue: list[str] | None = None      # None: couldn't ask, or not set up. []: asked, and there are none.
     today: list[str] | None = None
+    mail: Mail | None = None
+    money: Money | None = None
     weather: str = ""
     dead_lights: list[str] = field(default_factory=list)
     quiet: list[str] = field(default_factory=list)
@@ -38,6 +45,12 @@ class Briefing:
                 out.append(f"**{label}**\n" + "\n".join(f"- {t}" for t in items[:MAX_LIST]) + more)
         if self.overdue == [] and self.today == []:
             out.append("No tasks are due.")
+        if self.mail:
+            unread = f"{self.mail.unread or 'No'} unread in the last {DAYS} days"
+            more = f"\n- and {len(self.mail.picks) - MAX_LIST} more" if len(self.mail.picks) > MAX_LIST else ""
+            out.append(f"**Email** · {unread}" + "".join(f"\n- {p}" for p in self.mail.picks[:MAX_LIST]) + more)
+        if self.money:
+            out.append("**Money**\n" + "\n".join(f"- {t}" for t in self.money.lines))
         if self.dead_lights:
             out.append(f"**Lights that don't respond:** {', '.join(self.dead_lights)}")
         if self.quiet:
@@ -49,7 +62,7 @@ class Briefing:
         return "\n\n".join(out)
 
     def spoken(self) -> str:
-        """For a speaker in a shared room: counts, never the title of a task or project."""
+        """For a speaker in a shared room: counts, never a title, a subject, a name or an amount."""
         def n(k, one, many):
             return f"{k} {one if k == 1 else many}"
         out = [f"It's {self.day:%A}." + (f" {self.weather}." if self.weather else "")]
@@ -59,6 +72,11 @@ class Briefing:
             else:
                 out.append(f"{n(len(self.today), 'task is', 'tasks are')} due today"
                            + (f", and {n(len(self.overdue), 'is', 'are')} overdue." if self.overdue else "."))
+        if self.mail:
+            out.append(f"{n(len(self.mail.picks), 'email needs', 'emails need')} a look." if self.mail.picks
+                       else "No email needs a look.")
+        if self.money and self.money.due:
+            out.append(f"{n(self.money.due, 'payment or date is', 'payments or dates are')} coming up in tabbyTally.")
         if self.dead_lights:
             out.append(f"{n(len(self.dead_lights), 'light does not', 'lights do not')} respond.")
         if self.problems:
@@ -119,33 +137,60 @@ def quiet_projects(roots: list[Path], today: date) -> list[str]:
     return [t for _, t in sorted(out)]
 
 
+def _ask(jobs: dict, seconds: float) -> dict:
+    """Ask every service at once, and stop waiting after `seconds`: a dead one must not hold up the rest."""
+    pool = ThreadPoolExecutor(max_workers=len(jobs) or 1, thread_name_prefix="briefing")
+    try:
+        running = {name: pool.submit(job) for name, job in jobs.items()}
+        wait(running.values(), timeout=seconds)
+        out = {}
+        for name, f in running.items():
+            if not f.done():
+                log.warning("briefing: %s took more than %s seconds", name, seconds)
+                out[name] = None
+                continue
+            try:
+                out[name] = f.result()
+            except (MailError, MoneyError, HouseError) as exc:
+                log.warning("briefing: %s failed (%s)", name, exc)
+                out[name] = None
+            except Exception as exc:         # whatever went wrong in one service, the others still count
+                log.warning("briefing: %s failed (%s)", name, type(exc).__name__)    # the type only: no titles in the log
+                out[name] = None
+        return out
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def build(s: Settings, house: House | None, roots: list[Path], now: datetime | None = None,
-          client: httpx.Client | None = None) -> Briefing:
+          client: httpx.Client | None = None, seconds: float = 60) -> Briefing:
     now = now or datetime.now(ZoneInfo(s.tz))
     b = Briefing(now.date(), quiet=quiet_projects(roots, now.date()))
-    if not (s.vikunja_url and s.vikunja_token):
-        b.missing.append("your tasks")
-    else:
-        try:
-            b.overdue, b.today = tasks(s, now, client or httpx.Client(timeout=15))
-        except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
-            log.warning("briefing: tasks failed (%s)", type(exc).__name__)      # the type only: no titles in the log
-            b.problems.append("your tasks")
-    if not house:
-        b.missing.append("the house")
-    else:
-        try:
-            b.weather, b.dead_lights = house.overview()
-        except HouseError as exc:
-            log.warning("briefing: %s", exc)
-            b.problems.append("the house")
+    parts = {
+        "your tasks": (s.vikunja_url and s.vikunja_token, lambda: tasks(s, now, client or httpx.Client(timeout=15))),
+        "your email": (s.mail_host and s.mail_user and s.mail_password, lambda: read_mail(s, now)),
+        "your money": (s.tally_url and s.tally_key, lambda: read_money(s, now.date(), client)),
+        "the house": (house, lambda: house.overview()),
+    }
+    b.missing = [name for name, (ready, _) in parts.items() if not ready]
+    got = _ask({name: job for name, (ready, job) in parts.items() if ready}, seconds)
+    b.problems = [name for name, answer in got.items() if answer is None]
+    b.overdue, b.today = got.get("your tasks") or (None, None)
+    b.mail, b.money = got.get("your email"), got.get("your money")
+    b.weather, b.dead_lights = got.get("the house") or ("", [])
     return b
+
+
+def fit(text: str, size: int = 3900) -> bytes:
+    """ntfy turns a message above 4,096 bytes into a file, or refuses it."""
+    raw = text.encode()
+    return raw if len(raw) <= size else raw[:size].decode(errors="ignore").rsplit("\n", 1)[0].encode() + "\n…".encode()
 
 
 def push(s: Settings, b: Briefing, client: httpx.Client | None = None) -> bool:
     headers = {"Title": "luwak: your day", "Markdown": "yes", "Tags": "coffee", "Authorization": f"Bearer {s.ntfy_token}"}
     try:
-        r = (client or httpx.Client(timeout=10)).post(f"{s.ntfy_url}/{s.ntfy_topic}", content=b.text().encode(), headers=headers)
+        r = (client or httpx.Client(timeout=10)).post(f"{s.ntfy_url}/{s.ntfy_topic}", content=fit(b.text()), headers=headers)
         if r.status_code >= 300:
             log.warning("briefing: ntfy answered %s", r.status_code)
         return r.status_code < 300

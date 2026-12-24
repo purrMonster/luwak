@@ -1,15 +1,109 @@
 # luwak runbook
 
 ## Backlog
-- [ ] Task 2: public answers, 30 questions for the owner to approve, scores beside Vault Cortex
+- [ ] Task 2: public answers, scores beside Vault Cortex. Questions approved, search by words scored both ways; the rest is one command on grinder (`eval/README.md`)
 - [ ] Task 3: meowmery running again on a local node, with its vault
 - [ ] Task 4: private answers through Venice
 - [x] Task 5: typed house control through Home Assistant's MCP server
 - [x] Task 6: basic briefing
-- [ ] Task 7: grinder stack · Task 8: email · Task 9: finances · Task 10: voice · Task 11: score
+- [x] Task 8: email highlights
+- [x] Task 9: finances in the briefing
+- [ ] Task 7: grinder stack · Task 10: voice · Task 11: score
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-24 — 0.2.0 behind the real Open WebUI
+
+**Verified.** Open WebUI 0.13.4, the version grinder pins, with two made-up accounts and luwak 0.2.0 in a container set up like the
+grinder stack. The owner got an answer with its source, the briefing, and streaming; the other account was refused. Open WebUI's
+own title and tag requests reached no model. A stand-in played Claude, so no real answer has been seen yet.
+
+**Also changed.** The briefing asks its services at the same time and stops waiting: after 18 seconds when spoken, because Home
+Assistant gives up at 25, and after 60 otherwise. Before, one dead service could use up the whole wait.
+
+**A second read of the joined code found bugs, each reproduced and now tested.**
+- One mistyped date in a note's properties (`date: 2026-02-30`) stopped the index and the clock, so no briefing ever came.
+- One malformed mail header, which any stranger can send, stopped the whole briefing.
+- An unexpected error wrote its full text to the log, which could quote a note or a mail. Now only its kind and the line in the code.
+- A chat with a file attached got `{}` as its answer. Open WebUI wraps such a question like its own title requests.
+- A lock file left by a power cut would have stopped a source from updating until someone removed it.
+- A briefing above ntfy's 4,096 bytes would have arrived as a file.
+
+**Next.** The owner merges and tags `v0.2.0`. Then the pin in the fleet repo moves from 0.1.0.
+
+— Claude
+
+## 2026-12-24 — Money lines from tabbyTally
+
+**Done.** The briefing has a Money part: the balance and its lowest point ahead, spending, what is due or late, limits nearly
+used up, and bank emails that need a look. Spoken, it says only how many payments or dates are coming up. It stays off until
+`LUWAK_TALLY_URL` and `LUWAK_TALLY_KEY` are set.
+
+**Decided.**
+- tabbyTally does the sums. luwak only words them, and shows nothing if the answer isn't what it expects.
+- A limit gets a line from 80% on, so quiet ones don't fill the phone.
+- Amounts do go into the push to the phone, over the owner's own ntfy. To keep them out, leave the two settings empty.
+
+**Verified.** Unit tests, and the real tabbyTally image with made-up data: see the pull request.
+
+**Not checked.** A tabbyTally that reads a real mailbox.
+
+**Next.** tabbyTally PR 5 merged and tagged `v0.1.0`, its stack on grinder, then the key.
+
+— Claude
+
+## 2026-12-24 — Vault Cortex on the same questions, words only
+
+**Measured.** Right file in the top 5: luwak 14 of 15; Vault Cortex 8 of 15 as written and 11 of 15 with key words only. The same
+files and questions, both without search by meaning. That is not Vault Cortex at its best: see `eval/README.md`.
+
+**Done.** `eval/on-node.sh` runs the full comparison on grinder with one command, in a temporary container.
+
+**Not checked.** Anything by meaning, and the script on grinder itself. It was rehearsed in a sandbox, where the models can't
+be downloaded.
+
+— Claude
+
+## 2026-12-23 — The private half, tried end to end with a made-up vault
+
+**Done.** Most of it existed. This closes what was still open:
+- **A private answer can't make the browser send notes away.** A note can hold text copied from anywhere, and that text can talk
+  a model into writing a picture whose address contains other notes. Pictures become links, HTML stays text, and code blocks
+  lose their language, because Open WebUI runs some of them.
+- Venice is asked every day, not only once per start, whether its model is still private.
+- Switched off means gone: luwak deletes its copy of the vault and the private index at the next start.
+- The Forgejo token isn't sent on if the address redirects, and a changed vault address takes effect.
+- **A leak in our own instructions.** `docs/INTEGRATIONS.md` allowed another model for Open WebUI's titles and tags. That would
+  have sent private answers to a cloud model. It now says to turn them off.
+
+**Verified.** luwak against a real Git server (Gitea 28.5.0) with a private made-up vault and a read-only user, a stand-in for
+Venice and one for Claude. The private question was answered from the vault; Claude was sent none of it. Notes marked private,
+the journal and `from-repo/` weren't sent anywhere. A model listed as anonymized got nothing. The token was refused
+when it pushed, and was in no file or log. Each new test fails without its change.
+
+**Not checked.** A real Venice answer, Forgejo itself (its registry refuses this machine), the real vault, Open WebUI.
+
+**Next.** The settings for grinder are in the fleet repo. The owner's 10 private questions are still needed for a score.
+
+— Claude
+
+## 2026-12-23 — Email highlights
+
+**Done.** The briefing shows how much mail is unread from the last three days, and lists unread mail from senders the owner
+names and anything flagged. Spoken, it gives a count only. It stays off until the mailbox settings are in.
+
+**Decided.** Rules, not a model. Folders are opened read-only and only headers are fetched. Nothing is stored or logged.
+Subjects lose links and formatting, because strangers write them and the phone shows Markdown.
+
+**Verified.** Against a throwaway Dovecot 2.4.5 with ten made-up mails in two folders: the right ones were picked, nothing was
+marked as read, and a self-signed certificate was refused.
+
+**Not checked.** The owner's real mailbox and provider.
+
+**Next.** The mailbox, app password and senders come from the owner.
+
+— Claude
 
 ## 2026-12-23 — The basic briefing (0.2.0)
 

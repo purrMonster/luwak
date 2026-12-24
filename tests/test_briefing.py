@@ -1,4 +1,6 @@
 """The briefing: right dates and counts, honest about what it couldn't check, and nothing sent to a model."""
+import threading
+import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -126,3 +128,23 @@ def test_bad_settings_stop_the_start(tmp_path, extra):
     assert from_env(env)
     with pytest.raises(ValueError):
         from_env(env | extra)
+
+
+def test_a_slow_service_is_named_and_does_not_hold_up_the_rest():
+    let_go = threading.Event()
+
+    class Slow(FakeHouse):
+        def overview(self):
+            let_go.wait(5)
+            return super().overview()
+    start = time.monotonic()
+    b = briefing.build(S, Slow(), [], NOW, client(vikunja), seconds=0.3)
+    let_go.set()
+    assert time.monotonic() - start < 2
+    assert b.problems == ["the house"] and b.today
+    assert "I couldn't check the house." in b.spoken()
+
+
+def test_a_long_briefing_stays_a_message_and_not_a_file():
+    raw = briefing.fit("\n".join(["- ₹ नमस्ते a long task"] * 400))
+    assert len(raw) < 4096 and raw.decode().endswith("task\n…") and briefing.fit("short") == b"short"

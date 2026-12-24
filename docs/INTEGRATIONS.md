@@ -1,7 +1,7 @@
 # What luwak needs from other services
 
 Written 2026-12-23. Each section can be handed to whoever works on that service. "Read in the source" means
-checked in that version's code; "seen live" means checked on the running service. Sections 1 to 3 have been tried on test copies, not on the real services.
+checked in that version's code; "seen live" means checked on the running service. Sections 1 to 4, 8, 9 and 10 have been tried on test copies, not on the real services.
 
 Rules for all of them: one login per service, used only by luwak, with the least access that works. Secrets
 are typed on grinder, never into a chat or a repo. luwak runs on grinder; it is `luwak:8000` on the `proxy`
@@ -17,7 +17,7 @@ network and port **8791** on the node.
 | 6 | Claude Code | A plan token | Public answers | 27 Dec |
 | 7 | Venice | A key with a spending cap | Private answers | 26 Dec |
 | 8 | meowmery | The vault on grinder, and a read-only token for it | Private answers | 26 Dec |
-| 9 | tabbyTally | **New:** one read-only endpoint and a key for it | Finances | 29 Dec |
+| 9 | tabbyTally | Its briefing key, and tabbyTally running on a node | Finances | 29 Dec |
 | 10 | Mailbox | An app password | Email highlights | 28 Dec |
 | 11 | Voice (Whisper, Piper, satellite) | One working room, and a call from Home Assistant to luwak | Voice | 29 Dec |
 
@@ -75,8 +75,13 @@ For the thread doing the update.
 - **One custom header on that connection only:** `X-OpenWebUI-User-Email: {{USER_EMAIL}}`. luwak answers nobody
   without it. Set this way, no other connection receives the address (read in the source of v0.13.4).
 - Set it in the admin page: Open WebUI keeps connections in its database, so environment values may be ignored after the first start.
-- Turn off title, tag and follow-up generation, or point them at another model. luwak answers those requests with an empty result.
+- **Turn off** every task under Settings → Admin → Interface → Generation: titles, tags, follow-ups, autocomplete, retrieval and web
+  search queries. They send the chat, private answers included, to the task model. Never give them another model: LiteLLM's
+  is a cloud model. Left on "Current Model" they reach luwak, which answers with an empty result.
+- **One chat, one model.** Changing the model inside a chat sends that model the whole chat so far. luwak ignores the earlier
+  messages; LiteLLM's model would read them. Start a new chat after private answers.
 - **Done when:** `luwak-public` appears in the model list for the owner, and another account gets "luwak only answers its owner."
+  Both held on a test copy of 0.13.4 on 2026-12-24, with the header set as above.
 
 ## 5. embedding-worker
 
@@ -93,7 +98,9 @@ For the thread doing the update.
 
 - An API key for inference only, with a spending cap: `LUWAK_VENICE_KEY`.
 - `LUWAK_VENICE_MODEL` must be a model that `GET /models` lists with `model_spec.privacy: "private"`. luwak checks this
-  before the first question after each start and sends nothing otherwise.
+  before the first question after each start and once a day, and sends nothing otherwise.
+- Venice says it keeps no prompts or answers of its private models, only details such as the time, the model and the size
+  ([its privacy page](https://docs.venice.ai/overview/privacy), read on 2026-12-23).
 
 ## 8. The vault (Forgejo and meowmery)
 
@@ -104,11 +111,13 @@ Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only re
 - **Address:** `http://forgejo:3000/<owner>/vault.git`, on the node's own Docker network.
 - **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier, so notes sent to
   meowmery with its Private switch on never reach luwak.
-- **Done when:** luwak can fetch the vault, and a push with its token is refused.
+- **Left out by the example settings:** `journal/`, and `from-repo/`, which repeats the public repos.
+- **Done when:** luwak can fetch the vault, and a push with its token is refused. This held on a test Gitea 28.5.0, the
+  project Forgejo came from, with a made-up vault.
 
-## 9. tabbyTally (new work)
+## 9. tabbyTally
 
-Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f49). luwak needs one new one:
+Built in [tabbyTally PR 5](https://github.com/purrMonster/tabbyTally/pull/5); every other page of it still needs a person's sign-in.
 
 - **`GET /api/briefing`** with `Authorization: Bearer <key>`.
 - **The key:** belongs to one person, sees only what that person sees, is stored as a hash, can be revoked, and works on
@@ -122,14 +131,20 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
   "balance": {"now": 0, "lowest": 0, "lowest_on": "2027-01-05"},
   "spent": {"yesterday": 0, "week": 0, "month": 0},
   "due": [{"name": "string", "paise": 0, "on": "2026-12-31"}],
-  "limits": [{"name": "string", "paise": 0, "spent": 0}],
+  "limits": [{"name": "string", "paise": 0, "spent": 0, "every": "month"}],
   "needs_look": 0
 }
 ```
 
-- `due` covers the next 7 days. `needs_look` is a count only: no payees, account numbers, email text or references.
-- `/api/today`, `/api/ahead` and `/api/limits` already compute most of this.
-- **Also:** a published 0.1.0 image, a stack on a node, a real mailbox connected, and a port that isn't 8790 (pourOver has it on grinder).
+- `due` covers the next 7 days and anything late; money coming in is left out. `every` is `week`, `month` or `year`, and
+  `spent` is for that period. `mail_fresh` is `null` when no mailbox is connected.
+- `needs_look` is a count only: no payees, account numbers, email text or references.
+- **Make the key** where tabbyTally runs: `people.sh briefing-key NAME`. It is shown once. Put it in `LUWAK_TALLY_KEY`.
+- **Address:** `LUWAK_TALLY_URL` is `http://tabbytally:8790` in the fleet, where both run on grinder. tabbyTally refuses requests
+  under a name it doesn't know; the fleet's stack tells it this one.
+- **What it shows:** the balance and its lowest point, spending, what is due, limits that are 80% spent, and how many bank
+  emails need a look. Spoken, only how many payments or dates are coming up.
+- **Also:** a published 0.1.0 image, a stack on a node, and a real mailbox connected.
 - **Done when:** the key gets 200 on `/api/briefing` and 401 on `/api/entries`, and the numbers match the web page.
 
 ## 10. Mailbox
@@ -138,7 +153,9 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
 - An app password usually allows everything on the mailbox. luwak keeps it read-only in code: it opens folders read-only,
   fetches with `BODY.PEEK`, and has no code to send, move, delete or mark.
 - **Also needed from the owner:** the folders to read (default: Inbox) and the senders that always matter.
-- **Done when:** the unread count is the same before and after a briefing.
+- **What it shows:** how many are unread from the last 3 days, then unread mail from those senders and anything flagged. Sender
+  names can be forged; luwak compares the address, which is harder to forge but not impossible.
+- **Done when:** the unread count is the same before and after a briefing. This held on a test Dovecot 2.4.5 server.
 
 ## 11. Voice
 
@@ -148,5 +165,6 @@ Today every endpoint needs a person's signed-in cookie (read in `main` at 4e92f4
   No cloud agent on any pipeline with a microphone.
 - **From Home Assistant to luwak:** cellar may reach grinder's port 8791, and nothing else new may. The call is
   `GET /v1/briefing/spoken` with its own key, answering `{"speech": "…"}` with counts only. Built; the key is `LUWAK_SPEAK_KEY`.
-- luwak supplies the two Home Assistant files (sentences, and the call) in task 10.
+- The two Home Assistant files (sentences, and the call) are in the fleet repo, `stacks/home/homeassistant/luwak-voice`.
+  Home Assistant waits 25 seconds. luwak answers after 18 at most and names any service that was too slow.
 - **Done when:** "turn off the bedroom light" and "brief me" both work by voice with the internet unplugged.

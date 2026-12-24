@@ -3,8 +3,8 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core, house control and the briefing work and are tested. Email, finances and voice aren't
-built yet. Nothing is deployed.
+**State on 2026-12-23:** the core, house control, the briefing, its email highlights and its money lines work and are tested. The
+voice files are in the fleet repo, tested in a sandbox. Nothing is deployed.
 
 ## How it works
 
@@ -23,10 +23,14 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
 `tests/test_privacy.py` checks each of these:
 
 - Private text never reaches Claude. The two indexes are separate, and each model refuses passages it may not read.
-- Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent.
+- Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent. It is asked
+  again every day.
 - A source without a clear privacy level, or a public folder that overlaps a private one, stops luwak from starting.
 - Notes marked `private: true` or `local_only: true` are never read.
 - House commands and briefing requests never reach a model. Earlier messages in a chat aren't sent either.
+- Pictures, HTML and code blocks a page would run are made plain text in private answers. Otherwise a note with
+  hidden instructions could send other notes away inside a picture's address.
+- With the private half off, luwak deletes its own copy of the vault and its index. The vault itself is never written to.
 - Only the owner's Open WebUI account gets answers.
 
 ## Run the tests
@@ -61,6 +65,10 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_VIKUNJA_URL`, `LUWAK_VIKUNJA_TOKEN` | for tasks in the briefing | Vikunja's address, and a token that can only read tasks |
 | `LUWAK_NTFY_URL`, `LUWAK_NTFY_TOKEN`, `LUWAK_NTFY_TOPIC` | for the daily push | Topic default `luwak-briefing` |
 | `LUWAK_BRIEF_AT` | no | When the briefing is sent, default 08:00; up to four hours late after a power cut |
+| `LUWAK_MAIL_HOST`, `LUWAK_MAIL_USER`, `LUWAK_MAIL_PASSWORD` | for email highlights | IMAP over TLS, with an app password; port 993 unless `LUWAK_MAIL_PORT` says otherwise |
+| `LUWAK_MAIL_SENDERS` | no | Who always matters: addresses, or whole domains as `@example.org`, with commas between |
+| `LUWAK_MAIL_FOLDERS` | no | Default `INBOX`; commas between |
+| `LUWAK_TALLY_URL`, `LUWAK_TALLY_KEY` | for money lines | tabbyTally's address (on the same node `http://tabbytally:8790`), and the key from its `people.sh briefing-key` |
 | `LUWAK_SPEAK_KEY` | for voice | Opens `/v1/briefing/spoken` and nothing else; 24 characters or more |
 | `LUWAK_INDEX_AT` | no | When the notes are read again, default 03:30 |
 | `TZ` | no | Default UTC |
