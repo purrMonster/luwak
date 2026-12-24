@@ -13,6 +13,29 @@
 
 ---
 
+## 2026-12-24 — 0.3.1: money questions in the chat
+
+**Why.** The owner asked how to get "how much did I spend this month?" answered. It was only a line in the briefing; asked directly,
+it went to the notes.
+
+**What.**
+- Spending yesterday, this week and this month, the balance, what is due, and limits, from tabbyTally's `/api/briefing`. No model.
+  "And yesterday?" works after a spending question.
+- Another month, a category or a shop isn't in those numbers. luwak says that first, then shows what it has.
+- If bank emails wait for a look or weren't read lately, the answer says so, because the sum may be too low.
+- Chat only. The owner decided that amounts are never spoken; the speaking key still opens the spoken briefing and nothing else.
+- Questions that can't be answered go in the failure log as private, without any amount.
+
+**Version.** The `v0.3.0` tag was made before this was merged, so its image holds 0.2.2's code; don't pin it. A tag that doesn't match the
+version in the code now fails the tests, and then nothing is published.
+
+**Not checked.** Tried with made-up numbers, not with the running tabbyTally.
+
+**Later, if wanted.** tabbyTally's assistant access (`GET /api/v1/totals`, `/api/v1/compare`) has any dates and sums by category. It needs a
+"Totals only" key from Settings, Assistants, which ends after at most a year, one new luwak setting, and code that turns the question into dates and a category.
+
+**Undo.** Pin 0.2.2 again. No data changes.
+
 ## 2026-12-24 — 0.2.2: a failure log, and a second round of follow-ups
 
 **Why.** In the owner's chat with 0.2.1, "on again at full brightness" went to the notes, that miss made luwak forget the corridor, and

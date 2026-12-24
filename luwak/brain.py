@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import __version__, briefing, notes
+from . import __version__, briefing, money, notes
 from .config import PRIVATE, PUBLIC, Settings
 from .failures import Failures
 from .house import NOTHING, HomeAssistant, House, HouseError, is_house, offered, strip_wake
@@ -27,7 +27,7 @@ _DO = (r"(?:run|execute|open|close|lock|unlock|play|restart|reboot|shut down|del
        r"install|deploy|enable|disable|cancel|undo)\s+(?:the|my|that|this|it|them|all|a|an|another)\b")
 ACTION = re.compile(r"^(?:please\s+)?" + _DO + r"[^?]*$|^(?:can|could|will|would) you\s+(?:please\s+)?" + _DO + r"|"
                     r"[,.;]\s*(?:please\s+|(?:so|and|then|now)\s+)*" + _DO + r"[^?]*$|^(?:do (?:it|that|this)|go ahead|undo|remind me\b[^?]*)\W*$", re.I)
-CANT = ("I can't do that, so nothing was changed. I can switch lights, send Tingu to clean and give you your briefing. "
+CANT = ("I can't do that, so nothing was changed. I can switch lights, send Tingu to clean, give you your briefing and tell you what you spent. "
         "To search your notes, ask a question, like \"how do I restart Vaultwarden?\"")
 ABOUT = re.compile(r"^(?:which|what)(?: ai| llm| language)? model (?:are you|is this|do you use|am i (?:talking|speaking) to)\W*$|"
                    r"^(?:who|what) are you\W*$|^what can you do\W*$|^help\W*$", re.I)
@@ -197,9 +197,14 @@ class Brain:
             return f"I deleted {n} failure{'s' * (n != 1)} from the list."
         if WRONG.match(text) and before:
             asked, answer = before[0]
-            # The briefing's words are never written down: they hold email and money.
-            self._failed("wrong", asked, "(a briefing)" if BRIEFING.match(strip_wake(asked)) else answer, tier)
+            # The words of a briefing or a money answer are never written down: they hold email and money.
+            if self._about_money(before):
+                self._failed("wrong", asked, "(a money answer)", PRIVATE)
+            else:
+                self._failed("wrong", asked, "(a briefing)" if BRIEFING.match(strip_wake(asked)) else answer, tier)
             return "I've written it down, so it can be fixed. Say \"failures\" for the list."
+        if about := self._about_money([(text, ""), *before]):
+            return self.money(text, about)
         if ACTION.search(text):
             self._failed("refused", text, "", tier)
             return CANT
@@ -208,6 +213,25 @@ class Brain:
             self._failed("notes", text, "", tier)
         elif answer.startswith(COULDNT):
             self._failed("model", text, answer.split("\n")[0], tier)
+        return answer
+
+    @staticmethod
+    def _about_money(messages: list[tuple[str, str]]) -> str | None:
+        """What the first of these messages asks about money, with the one before it for "and yesterday?"."""
+        said = [strip_wake(text) for text, _ in messages[:2]]
+        return money.topic(*said) if said else None
+
+    def money(self, text: str, about: str) -> str:
+        if not (self.s.tally_url and self.s.tally_key):
+            return "Money isn't connected yet: I have no key for tabbyTally."
+        try:
+            answer, covered = money.ask(self.s, text, about, self.now().date())
+        except money.MoneyError as exc:
+            self._failed("money", text, str(exc), PRIVATE)
+            return f"I couldn't get your numbers from tabbyTally ({exc})."
+        if not covered:
+            # What the owner spends on is private in either chat, and no amount is ever written down.
+            self._failed("money", text, "tabbyTally's briefing numbers don't hold this", PRIVATE)
         return answer
 
     @staticmethod
@@ -232,7 +256,7 @@ class Brain:
                  else f"Claude ({self.s.claude_model}), on your own plan")
         reads = "your public and private notes" if tier == PRIVATE else "your public notes only"
         return (f"I'm luwak {__version__}. In this chat your questions are answered by {model}, from {reads}. "
-                "I handle lights, Tingu and the briefing myself, without a model.")
+                "I handle lights, Tingu, the briefing and questions about your spending, balance, bills and limits myself, without a model.")
 
     def parts(self) -> str:
         """What is set up, and what is known to work. A setting that is filled in proves nothing, so it isn't called connected."""

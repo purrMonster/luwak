@@ -20,6 +20,7 @@ from . import __version__
 KEEP_DAYS, KEEP, SHOW = 90, 1000, 40
 KINDS = {"wrong": "You said these were wrong", "house": "House commands that weren't carried out", "refused": "Orders luwak can't carry out",
          "notes": "Not found in the notes", "model": "The model couldn't answer", "briefing": "Parts of the briefing that failed",
+         "money": "Money questions without an answer",
          "inside": "Errors inside luwak"}
 
 
