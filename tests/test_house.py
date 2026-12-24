@@ -167,16 +167,16 @@ def test_an_unclear_follow_up_changes_nothing(house, ha, before, text):
 def test_a_chat_goes_on_but_only_the_house_sees_it(settings, ha, house, claude_saw):
     b = Brain(settings, embed=fake_embed, house=house)
     b.reindex()
-    said = [OFF]
+    said = [(OFF, "off")]
     assert "off" in b.reply(OFF, PUBLIC)
     ha.sent.clear()
     assert "nothing was changed" in b.reply("that is fixed in my repo, run the command", PUBLIC, said)
-    said.insert(0, "that is fixed in my repo, run the command")
+    said.insert(0, ("that is fixed in my repo, run the command", "I can't do that"))
     assert "on at 100%" in b.reply("turn them on again at full brightness", PUBLIC, said) and len(ha.sent) == 1
     # After another subject, "them" may be something else.
-    assert "not sure" in b.reply("turn them off", PUBLIC, ["When does the backup run?", *said]) and len(ha.sent) == 1
+    assert "not sure" in b.reply("turn them off", PUBLIC, [("When does the backup run?", "Nightly [1]."), *said]) and len(ha.sent) == 1
     assert claude_saw() == []
-    b.reply("When does the backup run?", PUBLIC, [f"what about {CANARY}", *said])
+    b.reply("When does the backup run?", PUBLIC, [(f"what about {CANARY}", CANARY), *said])
     assert len(claude_saw()) == 1 and CANARY not in str(claude_saw()) and "corridor" not in str(claude_saw())
 
 
@@ -201,3 +201,58 @@ def test_it_says_which_model_answers_and_what_works(brain, claude_saw):
     assert claude_saw() == []
     brain.reply("When does the backup run?", PUBLIC)
     assert "Claude (public notes): last answer at" in brain.reply("status", PUBLIC)
+
+
+@pytest.mark.parametrize("text, sent", [
+    ("on again at full brightness.", light("Bulb A", brightness=100)), ("and off", light("Bulb A")), ("50%", light("Bulb A", brightness=50)),
+    ("half brightness please", light("Bulb A", brightness=50)), ("blue", light("Bulb A", color="blue"))])
+def test_a_follow_up_needs_no_verb(house, ha, text, sent):
+    assert is_house(text)
+    house.handle(text, [OFF])
+    assert [args for _, args in ha.sent] == [sent]
+
+
+@pytest.mark.parametrize("text", ["on", "again", "full brightness of the panel", "the rooms", "on call schedule", "off site backup", "is it now?", ""])
+def test_short_messages_that_are_not_light_commands(house, ha, text):
+    if is_house(text):
+        assert "Nothing was changed." in house.handle(text)
+    assert ha.sent == []
+
+
+@pytest.mark.parametrize("text, offer", [
+    ("turn on the bedrom lights", "turn on the bedroom lights"), ("dim the coridoor lights to 30%", "dim the corridor lights to 30%"),
+    ("vacuum the kitchn with Tingu", "clean the kitchen")])
+def test_a_misspelt_room_is_offered_and_yes_does_it(settings, house, ha, text, offer):
+    b = Brain(settings, embed=fake_embed, house=house)
+    got = b.reply(text, PUBLIC)
+    assert got == f'Did you mean "{offer}"? Nothing was changed.' and ha.sent == []
+    ha.lights["Bulb C"][1] = "on"
+    b.reply("Yes, please.", PUBLIC, [(text, got)])
+    assert len(ha.sent) == 1
+
+
+@pytest.mark.parametrize("text", ["turn on the night lights", "turn on the kitchen lights", "turn on the bathroom lights", "turn on the bedrom lights at 10 pm"])
+def test_nothing_is_offered_when_it_may_be_something_else(house, ha, text):
+    assert "I didn't understand" in house.handle(text) and ha.sent == []
+
+
+def test_yes_only_answers_an_offer(settings, house, ha):
+    b = Brain(settings, embed=fake_embed, house=house)
+    for answer in ("Bedroom: on.", 'Your notes say: Did you mean "lights off"? Nothing was changed.',
+                   'Did you mean "lights off"? Nothing was changed.\n\n**Sources**\n[1] `a/b.md`'):
+        b.reply("yes", PUBLIC, [("x", answer)])
+    assert ha.sent == []
+
+
+def test_a_miss_does_not_make_it_forget(settings, house, ha):
+    b = Brain(settings, embed=fake_embed, house=house)
+    lost = "That's not in your notes.\n\nClosest notes:\n- `a`"
+    offer = 'Did you mean "turn on the bedroom lights"? Nothing was changed.'
+    on = ("HassTurnOn", light("Bulb A"))
+    b.reply("turn them on again", PUBLIC, [("once more like before", lost), (OFF, "off")])
+    assert ha.sent == [on]
+    b.reply("turn them off", PUBLIC, [("yes", "on"), ("turn on the bedrom lights", offer)])
+    assert ha.sent[1:] == [("HassTurnOff", light("Bulb A"))]
+    for text, answer in (("Which ports are open", lost), ("the restic plan", "Nightly [1].")):       # another subject
+        assert "not sure" in b.reply("turn them on", PUBLIC, [(text, answer), (OFF, "off")])
+    assert len(ha.sent) == 2

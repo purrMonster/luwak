@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from difflib import get_close_matches
 
 import httpx
 import yaml
@@ -55,7 +56,8 @@ def strip_wake(text: str) -> str:
 
 
 def is_house(text: str) -> bool:
-    return bool(ORDER.match(text) or SHORT.match(text) or ASK.match(text) or FOLLOW.match(text))
+    return bool(ORDER.match(text) or SHORT.match(text) or ASK.match(text) or FOLLOW.match(text)
+                or _only_the_change(text))
 
 
 def _plain(text: str) -> str:
@@ -63,6 +65,38 @@ def _plain(text: str) -> str:
     low = re.sub(_POLITE, "", low).removesuffix(" please").strip()
     low = re.sub(r"\s+(?:again|now)$", " again", low)
     return re.sub(r"\bback (on|off)\b", r"\1 again", low)
+
+
+def _only_the_change(text: str) -> bool:
+    """"On again at full brightness", "off", "50%": every word belongs to a light command, and one says what to change."""
+    words = _amount(_plain(text))[0].split()
+    return (all(w in KNOWN or w == "again" or re.fullmatch(_IT + r"|\d{1,3}%", w) for w in words)
+            and any(w in COLORS or w in ("on", "off") or w.endswith("%") for w in words))
+
+
+def _amount(text: str) -> tuple[str, str | None]:
+    """The text with its brightness written as "40%", and that number."""
+    text = re.sub(r"\b(full|max|maximum|half) brightness\b", lambda m: "50%" if m[1] == "half" else "100%", text)
+    level = re.search(r"\b(\d{1,3})\s*(?:%|percent\b)", text)
+    if not level:
+        return text, None
+    return re.sub(r"\bbrightness\b", " ", text.replace(level[0], f" {level[1]}% ")), level[1]
+
+
+def _near(word: str, choices: set[str]) -> str | None:
+    """The one choice that `word` is a slip of the keyboard away from."""
+    got = get_close_matches(word, sorted(choices), n=2, cutoff=0.83)
+    return got[0] if len(got) == 1 else None
+
+
+def _offer(command: str) -> str:
+    return f'Did you mean "{command}"? {NOTHING}'
+
+
+def offered(answer: str) -> str | None:
+    """The command in an answer that is nothing but an offer. An answer from notes always has more to it, so it can't pose as one."""
+    m = re.fullmatch(r'Did you mean "([^"\n]+)"\? ' + re.escape(NOTHING), answer.strip())
+    return m[1] if m else None
 
 
 def _names_something(low: str) -> bool:
@@ -215,6 +249,8 @@ class House:
         if room in WHOLE:
             self.ha.call("HassVacuumStart", {}, tools)
             return "I told Tingu to start cleaning."
+        if room not in ROOMS and (near := _near(room, set(ROOMS))):
+            return _offer(f"clean the {near}")
         if room not in ROOMS:
             return f"I didn't understand \"{room}\". Tingu can clean: {', '.join(ROOMS)}. {NOTHING}"
         if "tingu_clean_room" not in tools:
@@ -233,14 +269,12 @@ class House:
             if hit.search(rest):
                 rooms.append(area)
                 rest = hit.sub(" ", rest)
-        rest = re.sub(r"\b(full|max|maximum|half) brightness\b", lambda m: "50%" if m[1] == "half" else "100%", rest)
-        level = re.search(r"\b(\d{1,3})\s*(?:%|percent\b)", rest)
-        rest = rest.replace(level[0], " ") if level else rest
-        rest = re.sub(r"\bbrightness\b", " ", rest) if level else rest
+        rest, level = _amount(rest)
+        rest = rest.replace(f"{level}%", " ") if level else rest
         leans = not rooms and (not _names_something(low) or bool(re.search(r"\b(?:" + _IT + r"|again)\b", rest)))
         # With a room named, "those bedroom lights" is clear and "turn them on in the bedroom" isn't.
         rest = re.sub(r"\b(?:" + (_IT if leans else "those|these|that|this") + r"|again)\b", " ", rest)
-        return rooms, rest.split(), level[1] if level else None, leans
+        return rooms, rest.split(), level, leans
 
     def _same_rooms(self, past: list[str], lights: list[dict], switch: list[str]) -> list[str] | None:
         """The rooms of the last command that named any; an empty list is every light. None: not clear."""
@@ -270,6 +304,11 @@ class House:
         if not chosen:
             return "I can't see any lights in Home Assistant."
         if odd:
+            # A misspelt room is offered and not just taken: the owner may have meant something luwak doesn't know.
+            near = _near(odd[0], {w for d in lights for a in d["areas"] for w in a.lower().split() if len(w) > 3}) if len(odd) == 1 else None
+            fixed = re.sub(r"(?<!\w)" + re.escape(odd[0]) + r"(?!\w)", near, low) if near else ""
+            if near and all(w in KNOWN for w in self._read(fixed, lights)[1]):
+                return _offer(fixed)
             return f"I didn't understand \"{' '.join(odd)}\". I know the lights in: {known}. {NOTHING}"
 
         if re.match(r"(?:is|are|which|what)\b", low):

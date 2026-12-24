@@ -13,6 +13,26 @@
 
 ---
 
+## 2026-12-24 — 0.2.2: a failure log, and a second round of follow-ups
+
+**Why.** In the owner's chat with 0.2.1, "on again at full brightness" went to the notes, that miss made luwak forget the corridor, and
+"coridoor" was only refused. The owner then asked for a log of all failures, to fix them from a report.
+
+**What.**
+- A follow-up needs no verb. A message that got nothing done doesn't end the search for "them"; a question still does.
+- A misspelt room is offered: `Did you mean "…"?`, and "yes" does it. It isn't just taken, because the owner may mean something luwak
+  doesn't know. "Yes" counts only after an answer that is nothing but that offer, so no text from a note can stand in for one.
+- `failures.jsonl` in the data folder: commands not carried out, orders refused, nothing found, model errors, failed parts of the
+  briefing, sources that didn't update, errors inside luwak, and answers the owner calls wrong. The report leaves out the words of
+  private chats, house commands excepted, unless asked "in full" in a private chat. A briefing's contents are never written down.
+- On the node: `sudo docker exec luwak python -m luwak.failures`, with `--full` for all words.
+
+**Limits.** luwak can't tell that a confident answer is wrong. The owner has to say so.
+
+**Next.** It can wait for the next release (`v0.2.2`).
+
+— Claude
+
 ## 2026-12-24 — 0.2.1: follow-ups for the house
 
 **Why.** 0.2.0 runs on grinder. In the owner's first real chat the notes, Venice and a real light worked, but "turn them on again at

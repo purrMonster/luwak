@@ -27,15 +27,18 @@ class Chat(BaseModel):
     stream: bool = False
 
 
-def user_texts(messages: list[dict]) -> list[str]:
-    """What the person wrote, newest first."""
-    out = []
+def turns(messages: list[dict]) -> list[tuple[str, str]]:
+    """What the person wrote and what they got back, newest first."""
+    out, answer = [], ""
     for m in reversed(messages):
-        if m.get("role") == "user":
-            c = m.get("content")
-            if isinstance(c, list):
-                c = "\n".join(p.get("text", "") for p in c if isinstance(p, dict) and p.get("type") == "text")
-            out.append((c or "").strip())
+        c = m.get("content")
+        if isinstance(c, list):
+            c = "\n".join(p.get("text", "") for p in c if isinstance(p, dict) and p.get("type") == "text")
+        if m.get("role") == "assistant":
+            answer = c or ""
+        elif m.get("role") == "user":
+            out.append(((c or "").strip(), answer))
+            answer = ""
     return out
 
 
@@ -97,7 +100,7 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
         tier = MODELS.get(body.model)
         if tier is None:
             raise HTTPException(404, "unknown model")
-        text, *before = user_texts(body.messages) or [""]
+        (text, _), *before = turns(body.messages) or [("", "")]
         if text.startswith(WITH_FILES):
             answer = ("I only answer from your notes. I can't read files, web results or other knowledge added to a chat, "
                       "so start a new chat without them.")

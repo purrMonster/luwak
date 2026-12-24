@@ -65,4 +65,4 @@ def test_earlier_messages_are_handed_over_newest_first(client, brain, monkeypatc
     client.post("/v1/chat/completions", headers=HEAD, json={"model": "luwak-public", "messages": [
         say("user", "one"), say("assistant", "x"), say("user", "two"), say("assistant", "y"), say("user", [{"type": "text", "text": "three"}][0]["text"])]})
     client.post("/v1/chat/completions", headers=HEAD, json={"model": "luwak-public", "messages": []})
-    assert got == [("three", ["two", "one"]), ("", [])]
+    assert got == [("three", [("two", "y"), ("one", "x")]), ("", [])]

@@ -31,6 +31,9 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
 - "Turn them on again" works right after a house command in the same chat. If it isn't clear what "them" is, nothing is changed.
   Questions still stand alone, so ask each one in full.
 - "Which model are you?" and "status" are answered by luwak itself.
+- luwak writes down what it couldn't do, for 90 days, in its own data folder and nowhere else. Say "failures" for the list, "that's
+  wrong" after a bad answer to add it, and "forget the failures" to empty it. Messages from private chats are listed without their
+  words. "Failures in full" shows them, in a `luwak-private` chat only.
 - Pictures, HTML and code blocks a page would run are made plain text in private answers. Otherwise a note with
   hidden instructions could send other notes away inside a picture's address.
 - With the private half off, luwak deletes its own copy of the vault and its index. The vault itself is never written to.
