@@ -4,9 +4,10 @@ import json
 import httpx
 import pytest
 
-from luwak.brain import Brain
-from luwak.house import HomeAssistant, House, HouseError
-from conftest import fake_embed
+from luwak.brain import ABOUT, ACTION, STATUS, Brain
+from luwak.config import PRIVATE, PUBLIC
+from luwak.house import HomeAssistant, House, HouseError, is_house
+from conftest import CANARY, fake_embed
 
 NAMES = ["homeassistant__GetLiveContext", "intent__HassTurnOn", "intent__HassTurnOff", "light__HassLightSet",
          "vacuum__HassVacuumStart", "vacuum__HassVacuumReturnToBase", "script__tingu_clean_room", "assist_satellite__broadcast"]
@@ -123,3 +124,80 @@ def test_the_token_never_reaches_claude(settings, claude_saw, monkeypatch):
     b.reindex()
     b.reply("when does the backup run?", "public")
     assert claude_saw() and "ha-token" not in json.dumps(claude_saw())
+
+
+OFF = "turn off the bedroom light"
+
+
+@pytest.mark.parametrize("before, text, sent", [
+    ([OFF], "turn them on again at full brightness", [("HassLightSet", light("Bulb A", brightness=100))]),
+    ([OFF], "Turn it back on, please", [("HassTurnOn", light("Bulb A"))]),
+    ([OFF], "ok now turn on again", [("HassTurnOn", light("Bulb A"))]),
+    ([OFF], "turn the lights back on", [("HassTurnOn", light("Bulb A"))]),
+    ([OFF], "make it red", [("HassLightSet", light("Bulb A", color="red"))]),
+    ([OFF], "dim them to half brightness", [("HassLightSet", light("Bulb A", brightness=50))]),
+    ([OFF], "set the brightness to 40%", [("HassLightSet", light("Bulb A", brightness=40))]),
+    (["turn it on", OFF], "make it 30%", [("HassLightSet", light("Bulb A", brightness=30))]),
+    (["is the bedroom light on?"], "turn it off", [("HassTurnOff", light("Bulb A"))]),
+    (["turn on the bedroom 2 lights", OFF], "turn those off", [("HassTurnOff", light("Bulb B"))]),
+    (["which lights are on?"], "turn them off", [("HassTurnOff", light("Bulb A")), ("HassTurnOff", light("Bulb B"))]),
+    (["start Tingu"], "stop", [("HassVacuumReturnToBase", {})]),
+    (["clean the kitchen"], "send it back to the dock", [("HassVacuumReturnToBase", {})]),
+    (["clean the kitchen"], "clean it again", [("tingu_clean_room", {"area": "kitchen"})]),
+    ([], "turn those bedroom lights on again", [("HassTurnOn", light("Bulb A"))]),
+])
+def test_follow_ups_use_the_command_before(house, ha, before, text, sent):
+    assert is_house(text)
+    house.handle(text, before)
+    assert ha.sent == sent
+
+
+@pytest.mark.parametrize("before, text", [
+    ([], "turn them on again"), ([], "turn the lights back on"), ([], "stop"), ([], "turn it off"), ([], "clean it"),
+    (["turn off the lights except the bedroom"], "turn them on again"),          # that one wasn't understood
+    (["which lights are off?"], "make them blue"), (["which lights are on?"], "dim them to 20%"),
+    (["clean the kitchen"], "turn them off"), ([OFF], "turn them on at 10 pm"), ([OFF], "turn it on in the bedroom"),
+    ([OFF], "turn on the router"), ([OFF], "turn off the back room lights"),
+])
+def test_an_unclear_follow_up_changes_nothing(house, ha, before, text):
+    assert "Nothing was changed." in house.handle(text, before)
+    assert ha.sent == []
+
+
+def test_a_chat_goes_on_but_only_the_house_sees_it(settings, ha, house, claude_saw):
+    b = Brain(settings, embed=fake_embed, house=house)
+    b.reindex()
+    said = [OFF]
+    assert "off" in b.reply(OFF, PUBLIC)
+    ha.sent.clear()
+    assert "nothing was changed" in b.reply("that is fixed in my repo, run the command", PUBLIC, said)
+    said.insert(0, "that is fixed in my repo, run the command")
+    assert "on at 100%" in b.reply("turn them on again at full brightness", PUBLIC, said) and len(ha.sent) == 1
+    # After another subject, "them" may be something else.
+    assert "not sure" in b.reply("turn them off", PUBLIC, ["When does the backup run?", *said]) and len(ha.sent) == 1
+    assert claude_saw() == []
+    b.reply("When does the backup run?", PUBLIC, [f"what about {CANARY}", *said])
+    assert len(claude_saw()) == 1 and CANARY not in str(claude_saw()) and "corridor" not in str(claude_saw())
+
+
+@pytest.mark.parametrize("text", ["run the command", "Can you restart the server?", "open the front door", "unlock the door", "do it", "delete that note"])
+def test_other_orders_are_refused_and_not_searched(brain, claude_saw, text):
+    assert brain.reply(text, PUBLIC).startswith("I can't do that, so nothing was changed.") and claude_saw() == []
+
+
+@pytest.mark.parametrize("text", [
+    "How do I restart the server?", "backup schedule", "open questions in luwak", "restart policy of Traefik", "start date of pourOver",
+    "set up Traefik", "what runs the backup, and where?", "summarise the runbook", "make a list of the nodes", "does luwak add the header?",
+    "is forgejo running on grinder?", "stop words in the search", "which model is used for the embeddings?"])
+def test_questions_still_reach_the_notes(brain, text):
+    assert not is_house(text) and not ACTION.search(text) and not ABOUT.match(text) and not STATUS.match(text)
+
+
+def test_it_says_which_model_answers_and_what_works(brain, claude_saw):
+    assert "Claude (sonnet)" in brain.reply("which model are you?", PUBLIC)
+    assert "private Venice model" in brain.reply("Which model are you?", PRIVATE)
+    before = brain.reply("is venice connected?", PRIVATE)
+    assert "Venice (private notes): no question yet" in before and "House: not set up" in before
+    assert claude_saw() == []
+    brain.reply("When does the backup run?", PUBLIC)
+    assert "Claude (public notes): last answer at" in brain.reply("status", PUBLIC)

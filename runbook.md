@@ -13,6 +13,23 @@
 
 ---
 
+## 2026-12-24 — 0.2.1: follow-ups for the house
+
+**Why.** 0.2.0 runs on grinder. In the owner's first real chat the notes, Venice and a real light worked, but "turn them on again at
+full brightness" was searched in the notes and got a long, wrong answer. So did "run the command" and "which model are you?".
+
+**What.** A command without a name takes its lights, or Tingu, from the house command just before it. A message about something else
+ends that, and so does a command that wasn't understood. Earlier messages are read by the house code only. No model sees them.
+Orders luwak can't carry out are refused instead of searched. "Which model are you?" and "status" have their own answers.
+
+**Verified.** 205 tests, and the same chat against a throwaway Home Assistant 2026.12.2 with made-up lights.
+
+**Not done.** Follow-up questions ("and on which port?"). They would send earlier messages to a model, and a chat can hold private ones.
+
+**Next.** The owner merges and tags `v0.2.1`. Then the pin in the fleet repo moves.
+
+— Claude
+
 ## 2026-12-24 — 0.2.0 behind the real Open WebUI
 
 **Verified.** Open WebUI 0.13.4, the version grinder pins, with two made-up accounts and luwak 0.2.0 in a container set up like the
