@@ -2,13 +2,20 @@
 
 ## Backlog
 - [ ] Task 2: public answers, scores beside Vault Cortex. Questions approved, search by words scored both ways; the rest is one command on grinder (`eval/README.md`)
-- [ ] Task 3: meowmery running again on a local node, with its vault
-- [ ] Task 4: private answers through Venice
-- [x] Task 5: typed house control through Home Assistant's MCP server
-- [x] Task 6: basic briefing
-- [x] Task 8: email highlights
-- [x] Task 9: finances in the briefing
-- [ ] Task 7: grinder stack · Task 10: voice · Task 11: score
+- [x] Task 3: meowmery running again on a local node, with its vault: up on grinder, and the restored vault answers questions (owner, 2026-12-24)
+- [x] Task 4: private answers through Venice: seen in the owner's chat, 2026-12-24
+- [x] Task 5: typed house control through Home Assistant's MCP server: a real light off, and on at full brightness (owner's chat, 2026-12-24)
+- [x] Task 6: basic briefing: built, and spoken in the PC Room (owner, 2026-12-24)
+- [ ] The 08:00 briefing on the phone: a read-only Vikunja token and the ntfy login, then one real push (owner)
+- [x] Task 7: grinder stack: 0.2.0 healthy on 2026-12-24, 0.2.2 since the same day
+- [x] Task 8: email highlights: built
+- [ ] Email highlights with a real mailbox: an app password (owner)
+- [x] Task 9: finances in the briefing: luwak's key opens tabbyTally's numbers and nothing else, `[200, 401]` (owner, 2026-12-24)
+- [ ] The money lines seen with real numbers, once tabbyTally has read the mailbox (owner)
+- [x] Task 10: voice: "brief me" answers in the PC Room (owner, 2026-12-24)
+- [ ] The spoken briefing said that it couldn't check something, heard as "emails" though no mailbox is set. Find out what: "brief me" in the chat names it
+- [ ] Task 11: scores on the 20 public questions, on grinder, and on 10 private ones the owner writes
+- [ ] Tingu cleaning a real room, by chat and by voice
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
