@@ -13,7 +13,7 @@
 
 ---
 
-## 2026-12-24 — 0.3.0: money questions in the chat
+## 2026-12-24 — 0.3.1: money questions in the chat
 
 **Why.** The owner asked how to get "how much did I spend this month?" answered. It was only a line in the briefing; asked directly,
 it went to the notes.
@@ -25,6 +25,9 @@ it went to the notes.
 - If bank emails wait for a look or weren't read lately, the answer says so, because the sum may be too low.
 - Chat only. The owner decided that amounts are never spoken; the speaking key still opens the spoken briefing and nothing else.
 - Questions that can't be answered go in the failure log as private, without any amount.
+
+**Version.** The `v0.3.0` tag was made before this was merged, so its image holds 0.2.2's code; don't pin it. A tag that doesn't match the
+version in the code now fails the tests, and then nothing is published.
 
 **Not checked.** Tried with made-up numbers, not with the running tabbyTally.
 
