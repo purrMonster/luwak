@@ -27,14 +27,16 @@ class Chat(BaseModel):
     stream: bool = False
 
 
-def last_user_text(messages: list[dict]) -> str:
+def user_texts(messages: list[dict]) -> list[str]:
+    """What the person wrote, newest first."""
+    out = []
     for m in reversed(messages):
         if m.get("role") == "user":
             c = m.get("content")
             if isinstance(c, list):
                 c = "\n".join(p.get("text", "") for p in c if isinstance(p, dict) and p.get("type") == "text")
-            return (c or "").strip()
-    return ""
+            out.append((c or "").strip())
+    return out
 
 
 def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
@@ -95,7 +97,7 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
         tier = MODELS.get(body.model)
         if tier is None:
             raise HTTPException(404, "unknown model")
-        text = last_user_text(body.messages)
+        text, *before = user_texts(body.messages) or [""]
         if text.startswith(WITH_FILES):
             answer = ("I only answer from your notes. I can't read files, web results or other knowledge added to a chat, "
                       "so start a new chat without them.")
@@ -106,7 +108,7 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
             # Both models: the public one runs on the owner's own Claude plan, which is for one person.
             answer = "luwak only answers its owner."
         else:
-            answer = brain.reply(text, tier)
+            answer = brain.reply(text, tier, before[:10])
         base = {"id": f"luwak-{secrets.token_hex(6)}", "created": int(time.time()), "model": body.model}
         if not body.stream:
             return {**base, "object": "chat.completion", "choices": [

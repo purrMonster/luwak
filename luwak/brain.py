@@ -11,9 +11,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import briefing, notes
+from . import __version__, briefing, notes
 from .config import PRIVATE, PUBLIC, Settings
-from .house import HomeAssistant, House, is_house, strip_wake
+from .house import HomeAssistant, House, HouseError, is_house, strip_wake
 from .models import ClaudeCode, Model, ModelError, Venice
 from .search import Embedder, Store
 
@@ -21,6 +21,18 @@ log = logging.getLogger("luwak")
 CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 BRIEFING = re.compile(r"^(?:(?:give me|read(?: me)?|tell me|what(?:'s| is)) )?(?:(?:my|the|a|today's) )?(?:daily |morning )?briefing\W*$|^good morning\W*$|"
                       r"^what(?:'s| is)? (?:matters|due|on) (?:for )?today\W*$|^brief me\W*$", re.I)
+# Something to do that isn't about the house. "How do I restart Traefik?" is a question for the notes.
+_DO = (r"(?:run|execute|open|close|lock|unlock|play|restart|reboot|shut down|delete|remove|add|send|start|stop|pause|resume|"
+       r"install|deploy|enable|disable|cancel|undo)\s+(?:the|my|that|this|it|them|all|a|an|another)\b")
+ACTION = re.compile(r"^(?:please\s+)?" + _DO + r"[^?]*$|^(?:can|could|will|would) you\s+(?:please\s+)?" + _DO + r"|"
+                    r"[,.;]\s*(?:please\s+|(?:so|and|then|now)\s+)*" + _DO + r"[^?]*$|^(?:do (?:it|that|this)|go ahead|undo|remind me\b[^?]*)\W*$", re.I)
+CANT = ("I can't do that, so nothing was changed. I can switch lights, send Tingu to clean and give you your briefing. "
+        "To search your notes, ask a question, like \"how do I restart Vaultwarden?\"")
+ABOUT = re.compile(r"^(?:which|what)(?: ai| llm| language)? model (?:are you|is this|do you use|am i (?:talking|speaking) to)\W*$|"
+                   r"^(?:who|what) are you\W*$|^what can you do\W*$|^help\W*$", re.I)
+STATUS = re.compile(r"^status\W*$|^(?:is|are) (?:you|venice|claude|home assistant|vikunja|ntfy|tabbytally|forgejo|"
+                    r"(?:(?:my|the) )?(?:e-?mail|mailbox|tasks|money|vault|notes|house|briefing)) (?:connected|working|online)\W*$|"
+                    r"^what(?:'s| is) (?:connected|working)\W*$", re.I)
 NOT_FOUND = "That's not in your notes."
 
 
@@ -55,6 +67,7 @@ class Brain:
                                  PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model)}
         self.house = house or (House(HomeAssistant(s.hass_url, s.hass_token)) if s.hass_url and s.hass_token else None)
         self.status: dict[str, str] = {}
+        self.last: dict[str, str] = {}           # how the last question to each model went
         self.busy = threading.Lock()
         self.memo_lock = threading.Lock()
 
@@ -128,15 +141,62 @@ class Brain:
             self.busy.release()
 
     # ---- messages ----
-    def reply(self, text: str, tier: str) -> str:
+    def reply(self, text: str, tier: str, before: list[str] = ()) -> str:
+        """`before`: the owner's earlier messages in this chat, newest first. Only the house looks at them, never a model."""
         text = strip_wake(text)
         if not text:
             return "Yes?"
         if is_house(text):
-            return self.house.handle(text) if self.house else "House control isn't connected yet, so nothing was changed."
+            return self.house.handle(text, self._commands(before)) if self.house else "House control isn't connected yet, so nothing was changed."
         if BRIEFING.match(text):
             return self.briefing().text()
+        if ABOUT.match(text):
+            return self.about(tier)
+        if STATUS.match(text):
+            return self.parts()
+        if ACTION.search(text):
+            return CANT
         return self.ask(text, tier)
+
+    @staticmethod
+    def _commands(before: list[str]) -> list[str]:
+        """The house commands right before this message. Any other kind of message ends the search, because "them" may be about that."""
+        out = []
+        for text in map(strip_wake, before):
+            if is_house(text):
+                out.append(text)
+            elif not ACTION.search(text):        # an action luwak refused changed nothing, so it doesn't count
+                break
+        return out
+
+    def about(self, tier: str) -> str:
+        model = (f"a private Venice model, {self.s.venice_model}" if tier == PRIVATE
+                 else f"Claude ({self.s.claude_model}), on your own plan")
+        reads = "your public and private notes" if tier == PRIVATE else "your public notes only"
+        return (f"I'm luwak {__version__}. In this chat your questions are answered by {model}, from {reads}. "
+                "I handle lights, Tingu and the briefing myself, without a model.")
+
+    def parts(self) -> str:
+        """What is set up, and what is known to work. A setting that is filled in proves nothing, so it isn't called connected."""
+        s, out = self.s, [f"- Claude (public notes): {self.last.get(PUBLIC, 'no question yet since I started')}"]
+        out.append(f"- Venice (private notes): {self.last.get(PRIVATE, 'no question yet since I started')}" if PRIVATE in self.stores
+                   else "- Venice (private notes): off")
+        house = "not set up"
+        if self.house:
+            try:
+                self.house.ha.tools()
+                house = "connected"
+            except HouseError as exc:
+                house = f"not working: {exc}"
+        out.append(f"- House: {house}")
+        bad = [k for k, v in self.status.items() if v not in ("ok", "off")]
+        out.append("- Notes: " + (f"these didn't update: {', '.join(bad)}" if bad else "up to date" if self.status else "still being read"))
+        on = {"tasks": s.vikunja_url and s.vikunja_token, "email": s.mail_host and s.mail_user and s.mail_password,
+              "money": s.tally_url and s.tally_key, "phone push": s.ntfy_url and s.ntfy_token}
+        for label, items in (("set up", [k for k, v in on.items() if v]), ("not set up", [k for k, v in on.items() if not v])):
+            if items:
+                out.append(f"- Briefing, {label}: {', '.join(items)}")
+        return "\n".join(out) + "\n\nSay \"briefing\" to try the parts of the briefing."
 
     def ask(self, question: str, tier: str) -> str:
         answer = self._ask(question, tier)
@@ -156,7 +216,9 @@ class Brain:
         found = [h.passage for h in hits]
         try:
             raw = self.models[tier].answer(question, found)
+            self.last[tier] = f"last answer at {self.now():%H:%M} worked"
         except ModelError as exc:
+            self.last[tier] = f"last answer at {self.now():%H:%M} failed: {exc}"
             return f"I found notes but couldn't answer: {exc}.\n\nClosest notes:\n{self._list(found[:3])}"
         used = list(dict.fromkeys(int(n) for m in CITE.findall(raw) for n in re.split(r"\s*,\s*", m)
                                   if 1 <= int(n) <= len(found)))

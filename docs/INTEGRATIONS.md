@@ -78,8 +78,8 @@ For the thread doing the update.
 - **Turn off** every task under Settings → Admin → Interface → Generation: titles, tags, follow-ups, autocomplete, retrieval and web
   search queries. They send the chat, private answers included, to the task model. Never give them another model: LiteLLM's
   is a cloud model. Left on "Current Model" they reach luwak, which answers with an empty result.
-- **One chat, one model.** Changing the model inside a chat sends that model the whole chat so far. luwak ignores the earlier
-  messages; LiteLLM's model would read them. Start a new chat after private answers.
+- **One chat, one model.** Changing the model inside a chat sends that model the whole chat so far. luwak looks at the
+  earlier ones only for house commands, on its own, and sends none to a model; LiteLLM's model would read them. Start a new chat after private answers.
 - **Done when:** `luwak-public` appears in the model list for the owner, and another account gets "luwak only answers its owner."
   Both held on a test copy of 0.13.4 on 2026-12-24, with the header set as above.
 

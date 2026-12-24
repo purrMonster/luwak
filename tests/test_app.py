@@ -56,3 +56,13 @@ def test_a_chat_with_files_is_told_why_and_reaches_no_model(client, claude_saw):
     assert "can't read files" in ask(wrapped)
     assert ask("### Task:\nGenerate a concise title summarizing the chat history.") == "{}"
     assert claude_saw() == []
+
+
+def test_earlier_messages_are_handed_over_newest_first(client, brain, monkeypatch):
+    got = []
+    monkeypatch.setattr(brain, "reply", lambda text, tier, before=(): got.append((text, before)) or "ok")
+    say = lambda role, text: {"role": role, "content": text}
+    client.post("/v1/chat/completions", headers=HEAD, json={"model": "luwak-public", "messages": [
+        say("user", "one"), say("assistant", "x"), say("user", "two"), say("assistant", "y"), say("user", [{"type": "text", "text": "three"}][0]["text"])]})
+    client.post("/v1/chat/completions", headers=HEAD, json={"model": "luwak-public", "messages": []})
+    assert got == [("three", ["two", "one"]), ("", [])]
