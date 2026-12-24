@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 
 from . import __version__, briefing, notes
 from .config import PRIVATE, PUBLIC, Settings
-from .house import HomeAssistant, House, HouseError, is_house, strip_wake
+from .failures import Failures
+from .house import NOTHING, HomeAssistant, House, HouseError, is_house, offered, strip_wake
 from .models import ClaudeCode, Model, ModelError, Venice
 from .search import Embedder, Store
 
@@ -33,6 +34,13 @@ ABOUT = re.compile(r"^(?:which|what)(?: ai| llm| language)? model (?:are you|is 
 STATUS = re.compile(r"^status\W*$|^(?:is|are) (?:you|venice|claude|home assistant|vikunja|ntfy|tabbytally|forgejo|"
                     r"(?:(?:my|the) )?(?:e-?mail|mailbox|tasks|money|vault|notes|house|briefing)) (?:connected|working|online)\W*$|"
                     r"^what(?:'s| is) (?:connected|working)\W*$", re.I)
+FAILURES = re.compile(r"^(?:(?:show|give|list)(?: me)? )?(?:(?:the|my|your|all) )?(?:failures?|failure (?:report|log))( in full)?\W*$|"
+                      r"^what (?:went wrong|failed)\W*$", re.I)
+FORGET = re.compile(r"^(?:forget|clear|delete) (?:(?:the|my|your|all) )?(?:failures|failure log)\W*$", re.I)
+WRONG = re.compile(r"^(?:no[\s,]+)?(?:(?:that|this|it)(?:'s| is| was) )?(?:wrong|incorrect|not right|a (?:bad|wrong) answer|(?:bad|wrong) answer)\W*$", re.I)
+YES = re.compile(r"^(?:yes|yep|yeah|sure|correct|right|ok(?:ay)?|i did)(?:[\s,]+(?:please|do it|i did))?\W*$", re.I)
+QUESTION = re.compile(r"\?|^(?:what|which|who|when|where|why|how|is|are|do|does|did|can|could|has|have)\b", re.I)
+COULDNT = "I found notes but couldn't answer"
 NOT_FOUND = "That's not in your notes."
 
 
@@ -59,6 +67,7 @@ class Brain:
                  house: House | None = None):
         self.s = s
         embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
+        self.failures = Failures(s.data / "failures.jsonl")
         self.tiers = [PUBLIC] + ([PRIVATE] if s.private_on else [])
         if PRIVATE not in self.tiers:
             self._forget_private()
@@ -72,7 +81,8 @@ class Brain:
         self.memo_lock = threading.Lock()
 
     def _forget_private(self):
-        """Switched off means gone: luwak's own copy of the vault and its index. Both are made again when it's on."""
+        """Switched off means gone: luwak's own copy of the vault and its index, both made again when it's on, and what failed there."""
+        self.failures.drop(secret_only=True)
         for end in ("", "-wal", "-shm"):
             (self.s.data / f"{PRIVATE}.db{end}").unlink(missing_ok=True)
         copy = self.s.data / "sources" / PRIVATE
@@ -130,9 +140,11 @@ class Brain:
                     except (notes.SyncError, OSError) as exc:
                         self.status[src.name] = "failed: kept the last good copy"
                         log.warning("source %s: %s", src.name, exc)
+                        self._failed("inside", "", f"{src.name} didn't update")
                     except Exception as exc:         # one odd note must not stop the other sources or the clock
                         self.status[src.name] = "failed: kept the last good copy"
                         log.warning("source %s: %s", src.name, where(exc))
+                        self._failed("inside", "", f"{src.name} didn't update: {where(exc)}")
                 problem = store.fill_vectors()
                 self.status[f"meaning ({tier})"] = problem or ("ok" if store.embed else "off")
             self._memo(lambda d: d.update(indexed=self.now().isoformat()))
@@ -141,31 +153,77 @@ class Brain:
             self.busy.release()
 
     # ---- messages ----
-    def reply(self, text: str, tier: str, before: list[str] = ()) -> str:
-        """`before`: the owner's earlier messages in this chat, newest first. Only the house looks at them, never a model."""
+    def reply(self, text: str, tier: str, before: list[tuple[str, str]] = ()) -> str:
+        """`before`: the owner's earlier messages in this chat, each with luwak's answer, newest first.
+
+        Only the house and the failure log look at them, never a model.
+        """
         text = strip_wake(text)
+        if YES.match(text) and before and (command := offered(before[0][1])):
+            text = command
+        try:
+            return self._reply(text, tier, before)
+        except Exception as exc:
+            log.error("reply: %s", where(exc))
+            self._failed("inside", text, where(exc), tier)
+            return "Something broke inside luwak. I've written it down: say \"failures\" for the list."
+
+    def _failed(self, kind: str, text: str, answer: str, tier: str = PUBLIC):
+        # A house command is safe to show. Anything else said to the private half may not be.
+        self.failures.add(self.now(), kind, text, answer, secret=tier == PRIVATE and not is_house(text))
+
+    def _reply(self, text: str, tier: str, before: list[tuple[str, str]]) -> str:
         if not text:
             return "Yes?"
         if is_house(text):
-            return self.house.handle(text, self._commands(before)) if self.house else "House control isn't connected yet, so nothing was changed."
+            if not self.house:
+                return "House control isn't connected yet, so nothing was changed."
+            answer = self.house.handle(text, self._commands(before))
+            if NOTHING in answer or any(w in answer for w in ("That didn't work", "doesn't show", "can't reach")):
+                self._failed("house", text, answer, tier)
+            return answer
         if BRIEFING.match(text):
             return self.briefing().text()
         if ABOUT.match(text):
             return self.about(tier)
         if STATUS.match(text):
             return self.parts()
+        if m := FAILURES.match(text):
+            if m[1] and tier != PRIVATE:
+                return self.failures.report() + "\n\nThe full list has words from private chats, so ask for it in a luwak-private chat."
+            return inert(self.failures.report(full=bool(m[1])))
+        if FORGET.match(text):
+            n = self.failures.drop()
+            return f"I deleted {n} failure{'s' * (n != 1)} from the list."
+        if WRONG.match(text) and before:
+            asked, answer = before[0]
+            # The briefing's words are never written down: they hold email and money.
+            self._failed("wrong", asked, "(a briefing)" if BRIEFING.match(strip_wake(asked)) else answer, tier)
+            return "I've written it down, so it can be fixed. Say \"failures\" for the list."
         if ACTION.search(text):
+            self._failed("refused", text, "", tier)
             return CANT
-        return self.ask(text, tier)
+        answer = self.ask(text, tier)
+        if answer.startswith(NOT_FOUND):
+            self._failed("notes", text, "", tier)
+        elif answer.startswith(COULDNT):
+            self._failed("model", text, answer.split("\n")[0], tier)
+        return answer
 
     @staticmethod
-    def _commands(before: list[str]) -> list[str]:
-        """The house commands right before this message. Any other kind of message ends the search, because "them" may be about that."""
+    def _commands(before: list[tuple[str, str]]) -> list[str]:
+        """The house commands right before this message, newest first.
+
+        A question ends the search, because "them" may be about that. A message that got nothing done doesn't.
+        """
         out = []
-        for text in map(strip_wake, before):
+        for i, (text, answer) in enumerate(before):
+            text = strip_wake(text)
+            if YES.match(text) and i + 1 < len(before):
+                text = offered(before[i + 1][1]) or text
             if is_house(text):
                 out.append(text)
-            elif not ACTION.search(text):        # an action luwak refused changed nothing, so it doesn't count
+            elif not (ACTION.search(text) or WRONG.match(text) or answer.startswith(NOT_FOUND) and not QUESTION.search(text)):
                 break
         return out
 
@@ -219,7 +277,7 @@ class Brain:
             self.last[tier] = f"last answer at {self.now():%H:%M} worked"
         except ModelError as exc:
             self.last[tier] = f"last answer at {self.now():%H:%M} failed: {exc}"
-            return f"I found notes but couldn't answer: {exc}.\n\nClosest notes:\n{self._list(found[:3])}"
+            return f"{COULDNT}: {exc}.\n\nClosest notes:\n{self._list(found[:3])}"
         used = list(dict.fromkeys(int(n) for m in CITE.findall(raw) for n in re.split(r"\s*,\s*", m)
                                   if 1 <= int(n) <= len(found)))
         if "NOT_IN_NOTES" in raw or not used:
@@ -238,7 +296,10 @@ class Brain:
         # Project cards are read from public sources only, so a push to the phone holds nothing from the vault.
         roots = [Path(x.path) if x.path else self.s.data / "sources" / PUBLIC / x.name
                  for x in self.s.sources if x.tier == PUBLIC]
-        return briefing.build(self.s, self.house, roots, self.now(), seconds=seconds)
+        got = briefing.build(self.s, self.house, roots, self.now(), seconds=seconds)
+        if got.problems:
+            self._failed("briefing", "", f"couldn't check {', '.join(got.problems)}")
+        return got
 
     # ---- clock ----
     def due(self, job: str, at: str, grace_h: float) -> bool:
@@ -275,3 +336,4 @@ class Brain:
                     self.reindex()
             except Exception as exc:                # the clock must survive one bad day
                 log.error("clock: %s", where(exc))
+                self._failed("inside", "", f"clock: {where(exc)}")
