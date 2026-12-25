@@ -3,8 +3,8 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-23:** the core, house control, the briefing, its email highlights and its money lines work and are tested. The
-voice files are in the fleet repo, tested in a sandbox. 0.2.0 runs on grinder since 24 December.
+**State on 2026-12-24:** 0.2.2 runs on the owner's node. Answers from public and private notes, lights by chat and the spoken briefing
+have worked there. The push to the phone, email highlights and room cleaning are tested on copies only.
 
 ## How it works
 

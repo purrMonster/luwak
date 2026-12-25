@@ -1,10 +1,10 @@
 ---
 project: luwak
 status: active
-status_reason: "v0 in progress; core built and tested, nothing deployed. Work stops on 2026-12-31."
+status_reason: "v0 runs on grinder; phone briefing, email and the scores are left. Work stops on 2026-12-31."
 resume_trigger: n/a
-last_activity: 2026-12-23
-last_reviewed: 2026-12-23
+last_activity: 2026-12-24
+last_reviewed: 2026-12-24
 repo: https://github.com/purrMonster/luwak
 related: ["[[purrbrews-containers]]", "[[meowmery]]", "[[tabbyTally]]", "[[pourOver]]"]
 tags: [project]
@@ -20,9 +20,9 @@ Python 3.13, FastAPI and SQLite in one container, used through Open WebUI.
 | Area | State | Evidence |
 |---|---|---|
 | Code | Reading notes, search, the two models, the API, house control, the briefing with email and money, private notes | [runbook](runbook.md) |
-| Release | 0.1.0, the public notes only; 0.2.0 is ready to tag; a version tag publishes the image | `.github/workflows/release.yml` |
-| Deployment | Not deployed; a stack for grinder waits in the fleet repo | [PR 129](https://github.com/purrMonster/purrbrews-containers/pull/129) |
-| Tests / CI | 148 tests; CI also builds and starts the image | `tests/`, `.github/workflows/ci.yml` |
+| Release | 0.2.2 is the newest code; the `v0.3.0` tag holds the same commit. A version tag publishes the image | [releases](https://github.com/purrMonster/luwak/releases) |
+| Deployment | 0.2.2 on grinder since 2026-12-24, used through Open WebUI; the spoken briefing in the PC Room | [the stack](https://github.com/purrMonster/purrbrews-containers/tree/main/stacks/ai/luwak) |
+| Tests / CI | Tests with stand-ins for every service; CI also builds and starts the image | `tests/`, `.github/workflows/ci.yml` |
 
 ## Open points
 See the backlog in the [runbook](runbook.md), and [what other services must provide](docs/INTEGRATIONS.md).
@@ -38,3 +38,4 @@ See the backlog in the [runbook](runbook.md), and [what other services must prov
 
 ## Card history
 - 2026-12-23 · created by Claude
+- 2026-12-24 · brought up to date by Claude, after the first day on grinder
