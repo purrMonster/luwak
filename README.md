@@ -80,3 +80,7 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `TZ` | no | Default UTC |
 
 What luwak needs from the other services: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+## How this was built
+
+Claude Code wrote nearly all of luwak from my specs, including the privacy tests; I reviewed and merged every pull request, so the rules above are ones I chose and checked.
