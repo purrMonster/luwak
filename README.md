@@ -1,6 +1,6 @@
 # luwak
 
-A personal assistant for one person: ask your own notes a question and get an answer with its source, or
+A personal assistant for one person, or a few who each get a space of their own: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
 **State on 2026-12-24:** 0.2.2 runs on the owner's node. Web search (0.3.2, 2026-12-28) hasn't been tried with a real Venice key. Answers from public and private notes, lights by chat and the spoken briefing
@@ -53,7 +53,8 @@ sources and ends with what it searched for. Paste an address to have that page r
 - A web address in a private answer is removed unless it stood word for word in your question, a note or a page. Otherwise a page
   with hidden instructions could get a note put inside a link for you to click.
 - With the private half off, luwak deletes its own copy of the vault and its index. The vault itself is never written to.
-- Only the owner's Open WebUI account gets answers.
+- Only the owner's Open WebUI account gets answers, and those of [people added on the node](#more-than-one-person). `tests/test_people.py` gives two
+  people a secret word each, in every note and connection, and fails if one shows up at the other.
 
 ## Run the tests
 
@@ -77,7 +78,8 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | Setting | Needed | Meaning |
 |---|---|---|
 | `LUWAK_API_KEY` | yes | What Open WebUI signs in with; 24 characters or more |
-| `LUWAK_OWNERS` | yes | The email of the Open WebUI account that may use luwak |
+| `LUWAK_OWNERS` | yes | The email of the owner's Open WebUI account. Several emails are one person with several accounts, never several people: they all see the owner's things. List only emails that have an account |
+| `LUWAK_HOUSE_GROUP` | no | Only accounts in this Open WebUI group control the house, the owner included. Blank: the owner only |
 | `CLAUDE_CODE_OAUTH_TOKEN` | for public answers | From `claude setup-token` |
 | `LUWAK_VENICE_KEY` | for private answers | Without it, the private half is off |
 | `LUWAK_VENICE_MODEL` | no | Default `z-ai-glm-5-4`; must be one that Venice lists as private |
@@ -98,6 +100,33 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_SPEAK_KEY` | for voice | Opens `/v1/briefing/spoken` and nothing else; 24 characters or more |
 | `LUWAK_INDEX_AT` | no | When the notes are read again, default 03:30 |
 | `TZ` | no | Default UTC |
+
+## More than one person
+
+The owner stays in the settings above, and their data stays where it is. Others are added on the node, never in a file in Git:
+
+```bash
+docker exec -it luwak python -m luwak.people add <name>    # asks for their email, vault, tokens and briefing time
+docker exec -it luwak python -m luwak.people set <name>    # change something; Enter keeps, - removes
+docker exec luwak python -m luwak.people list
+docker exec luwak python -m luwak.people off <name>        # works at once and deletes nothing; `on` undoes it
+docker exec -it luwak python -m luwak.people delete <name> # their settings and luwak's copy of their notes; their vault stays
+```
+
+Only the email is required. What is left blank is off for them; nothing of the owner's is used instead.
+
+| Their own | Shared with everyone |
+|---|---|
+| Vault and its index, failure log, daily limits | The public repos and their index |
+| Tasks, email, money | The Venice key, so all questions are on one bill |
+| Briefing: contents, time and ntfy topic | The house, for members of `LUWAK_HOUSE_GROUP` |
+
+- Both models answer them through Venice. Claude runs on the owner's own plan, which is for one person.
+- Open WebUI has to send the account's id and groups too ([Open WebUI](docs/INTEGRATIONS.md#4-open-webui)). Without the id, nobody but the owner is answered.
+- The first account seen with an email keeps it, so someone who later takes over that email gets nothing. If an account was really made again:
+  `docker exec luwak python -m luwak.people new-account <email>`.
+- The spoken briefing is the owner's: a speaker can't tell who asks.
+- Whoever runs the node can read everything on it. This keeps people apart in the app, not from the node's administrator.
 
 What luwak needs from the other services: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 

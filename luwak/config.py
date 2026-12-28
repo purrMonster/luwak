@@ -22,6 +22,7 @@ class Source:
     branch: str = ""
     token_env: str = ""    # name of the env var that holds a read-only token
     exclude: tuple[str, ...] = ()
+    token: str = field(default="", repr=False)     # the token itself, for people added on the node; never from the YAML file
 
 
 @dataclass
@@ -30,6 +31,8 @@ class Settings:
     tz: str = "UTC"
     api_key: str = ""
     owners: tuple[str, ...] = ()
+    guest: bool = False    # not the first person: see people.py
+    house_group: str = ""  # who may control the house; blank: the first person only
     embed_url: str = ""
     claude_bin: str = "claude"
     claude_model: str = "sonnet"
@@ -63,8 +66,9 @@ class Settings:
 
     @property
     def private_on(self) -> bool:
+        # Someone without a vault still gets the private model, which can read the public notes and the web.
         return bool(self.venice_key and self.venice_model and self.owners
-                    and any(s.tier == PRIVATE for s in self.sources))
+                    and (self.guest or any(s.tier == PRIVATE for s in self.sources)))
 
 
 def load_sources(path: str) -> list[Source]:
@@ -82,6 +86,8 @@ def load_sources(path: str) -> list[Source]:
         # Something that needs a token to read is not public, whatever the file says.
         if item["tier"] == PUBLIC and item.get("token_env"):
             raise ValueError(f"source {item['name']!r}: a public source can't need a token")
+        if "token" in item:
+            raise ValueError(f"source {item['name']!r}: a token doesn't belong in this file; name its variable in token_env")
         seen.add(item["name"])
         out.append(Source(**{**item, "exclude": tuple(item.get("exclude") or ())}))
     # A public folder that overlaps a private one would hand the vault to the public model.
@@ -101,7 +107,7 @@ def from_env(env=os.environ) -> Settings:
         data=Path(g("DATA", "/data")), tz=env.get("TZ") or "UTC",
         api_key=g("API_KEY"),
         owners=tuple(o.strip().lower() for o in g("OWNERS").split(",") if o.strip()),
-        embed_url=g("EMBED_URL"),
+        house_group=g("HOUSE_GROUP"), embed_url=g("EMBED_URL"),
         claude_bin=g("CLAUDE_BIN", "claude"), claude_model=g("CLAUDE_MODEL", "sonnet"),
         claude_daily=int(g("CLAUDE_DAILY", "100")),
         venice_url=g("VENICE_URL", "https://api.venice.ai/api/v1").rstrip("/"),

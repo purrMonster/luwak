@@ -82,22 +82,44 @@ def only_known_links(text: str, known: str) -> str:
 
 class Brain:
     def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None,
-                 house: House | None = None, lookup: web.Web | None = None):
-        self.s = s
-        embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
+                 house: House | None = None, lookup: web.Web | None = None, first: Brain | None = None):
+        """`first`: the first person's brain, given for everyone else. They share what isn't anyone's: the public index,
+        Venice, the web and the house. Everything a person says or connects lies in their own `s.data`."""
+        self.s, self.first = s, first
+        self.memo_lock = threading.Lock()
+        embed = embed or (first.embed if first else Embedder(s.embed_url) if s.embed_url else None)
+        self.embed = embed
         self.failures = Failures(s.data / "failures.jsonl")
         self.tiers = [PUBLIC] + ([PRIVATE] if s.private_on else [])
         if PRIVATE not in self.tiers:
             self._forget_private()
-        self.stores = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers}
+        # The public index is the first person's to fill. Anyone else only searches it.
+        self.own = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers if not (first and t == PUBLIC)}
+        self.stores = {PUBLIC: first.stores[PUBLIC], **self.own} if first else self.own
+        if first:       # Claude runs on the first person's own plan, which is for one person
+            models = {PUBLIC: first.models[PRIVATE], PRIVATE: first.models[PRIVATE]}
         self.models = models or {PUBLIC: ClaudeCode(s.claude_bin, s.claude_model),
                                  PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model, effort=s.venice_effort)}
-        self.web = lookup or (web.Web(s.venice_url, s.venice_key) if s.private_on and s.web != "off" else None)
-        self.house = house or (House(HomeAssistant(s.hass_url, s.hass_token)) if s.hass_url and s.hass_token else None)
+        self.web = lookup or (first.web if first else None) or (web.Web(s.venice_url, s.venice_key) if s.private_on and s.web != "off" else None)
+        self.home = first.home if first else house or (House(HomeAssistant(s.hass_url, s.hass_token)) if s.hass_url and s.hass_token else None)
+        self.may_house = bool(self._memo().get("house")) if first else True
         self.status: dict[str, str] = {}
         self.last: dict[str, str] = {}           # how the last question to each model went
         self.busy = threading.Lock()
-        self.memo_lock = threading.Lock()
+        self.tries = self.wait = 0               # sending today's briefing
+        self.started = False
+
+    @property
+    def house(self) -> House | None:
+        """The house, for someone who may control it."""
+        return self.home if self.may_house else None
+
+    def allow_house(self, yes: bool):
+        """What this person's groups say right now. Kept for others, because a briefing is sent when nobody is signed in."""
+        if yes != self.may_house:
+            self.may_house = yes
+            if self.first:
+                self._memo(lambda d: d.update(house=yes))
 
     def _forget_private(self):
         """Switched off means gone: luwak's own copy of the vault and its index, both made again when it's on, and what failed there."""
@@ -126,6 +148,8 @@ class Brain:
     def _spend(self, tier: str) -> bool:
         """`tier`, or "web" for a question that is looked up."""
         limit = {PUBLIC: self.s.claude_daily, PRIVATE: self.s.venice_daily, "web": self.s.web_daily}[tier]
+        if self.first and tier == PUBLIC:
+            tier = PRIVATE                       # one model, one limit
         today, ok = str(self.now().date()), []
 
         def change(d):
@@ -145,7 +169,7 @@ class Brain:
         if not self.busy.acquire(blocking=False):
             return {"busy": True}
         try:
-            for tier, store in self.stores.items():
+            for tier, store in self.own.items():
                 mine = [x for x in self.s.sources if x.tier == tier]
                 store.drop_except({x.name for x in mine})
                 for src in mine:
@@ -197,7 +221,8 @@ class Brain:
             return "Yes?"
         if is_house(text):
             if not self.house:
-                return "House control isn't connected yet, so nothing was changed."
+                return ("House control isn't connected yet, so nothing was changed." if not self.home
+                        else "Your account isn't in the group that may control the house, so nothing was changed.")
             answer = self.house.handle(text, self._commands(before))
             if NOTHING in answer or any(w in answer for w in ("That didn't work", "doesn't show", "can't reach")):
                 self._failed("house", text, answer, tier)
@@ -227,7 +252,7 @@ class Brain:
             return self.money(text, about)
         if ACTION.search(text):
             self._failed("refused", text, "", tier)
-            return CANT
+            return CANT if self.may_house else CANT.replace("switch lights, send Tingu to clean, give you", "give you")
         answer = self.ask(text, tier)
         if answer.startswith(NOT_FOUND):
             self._failed("notes", text, "", tier)
@@ -272,21 +297,21 @@ class Brain:
         return out
 
     def about(self, tier: str) -> str:
-        model = (f"a private Venice model, {self.s.venice_model}" if tier == PRIVATE
+        model = (f"a private Venice model, {self.s.venice_model}" if tier == PRIVATE or self.first
                  else f"Claude ({self.s.claude_model}), on your own plan")
         reads = "your public and private notes" if tier == PRIVATE else "your public notes only"
         if tier == PRIVATE and self.web:
             reads += " and, when you ask for it, the web" if self.s.web == "ask" else " and the web"
         return (f"I'm luwak {__version__}. In this chat your questions are answered by {model}, from {reads}. "
-                "I handle lights, Tingu, the briefing and questions about your spending, balance, bills and limits myself, without a model.")
+                f"I handle {'lights, Tingu, ' if self.may_house else ''}the briefing and questions about your spending, balance, bills and limits myself, without a model.")
 
     def parts(self) -> str:
         """What is set up, and what is known to work. A setting that is filled in proves nothing, so it isn't called connected."""
-        s, out = self.s, [f"- Claude (public notes): {self.last.get(PUBLIC, 'no question yet since I started')}"]
+        s, out = self.s, [f"- {'Venice' if self.first else 'Claude'} (public notes): {self.last.get(PUBLIC, 'no question yet since I started')}"]
         out.append(f"- Venice (private notes): {self.last.get(PRIVATE, 'no question yet since I started')}" if PRIVATE in self.stores
                    else "- Venice (private notes): off")
         out.append("- Web search (private chats): " + ({"auto": "on", "ask": "only when you ask for it"}[s.web] if self.web else "off"))
-        house = "not set up"
+        house = "not set up" if self.may_house else "not for your account"
         if self.house:
             try:
                 self.house.ha.tools()
@@ -348,12 +373,12 @@ class Brain:
         if plan.since:
             until = plan.until or str(self.now().date())
             mine = private.recent(plan.since, until, 30)
-            repos = public.recent(plan.since, until, 30)
+            repos = [] if self.first else public.recent(plan.since, until, 30)      # the repos tell what the first person did
             mine = mine[:max(15, 30 - len(repos))]
             dated = mine + repos[:30 - len(mine)]
             fits = lambda p: not p.day or plan.since <= p.day <= until
             if len(dated) < 5:              # a quiet time: the last things before it say more than nothing
-                dated = private.recent("0001-01-01", until, 8) + public.recent("0001-01-01", until, 8)
+                dated = private.recent("0001-01-01", until, 8) + ([] if self.first else public.recent("0001-01-01", until, 8))
         score: dict[notes.Passage, float] = {}
         for words in dict.fromkeys((question, *plan.notes)):
             for hit in private.search(words) + public.search(words):
@@ -411,7 +436,10 @@ class Brain:
         # Project cards are read from public sources only, so a push to the phone holds nothing from the vault.
         roots = [Path(x.path) if x.path else self.s.data / "sources" / PUBLIC / x.name
                  for x in self.s.sources if x.tier == PUBLIC]
-        got = briefing.build(self.s, self.house, roots, self.now(), seconds=seconds)
+        # The first person's briefing is also sent and spoken, when no account is there to ask for its groups.
+        got = briefing.build(self.s, self.house if self.first else self.home, roots, self.now(), seconds=seconds)
+        if self.home and not self.may_house and "the house" in got.missing:
+            got.missing.remove("the house")          # it is connected, only not for them
         if got.problems:
             self._failed("briefing", "", f"couldn't check {', '.join(got.problems)}")
         return got
@@ -433,22 +461,31 @@ class Brain:
         self._memo(change)
         return bool(ok)
 
+    def tick(self):
+        """What is due now. Late the same morning is better than never, so a power cut or a sleeping ntfy only delays the briefing."""
+        if not self.started:
+            self.started = True
+            self.reindex()
+        if self.s.ntfy_url and self.s.ntfy_token and self.due("briefing", self.s.brief_at, 4):
+            self.tries, self.wait = 12, 0
+        if self.tries and self.wait <= 0:
+            self.tries, self.wait = (0, 0) if briefing.push(self.s, self.briefing()) else (self.tries - 1, 15)
+        self.wait -= 1
+        if self.due("index", self.s.index_at, 20):
+            self.reindex()
+
+    def safe_tick(self):
+        try:
+            self.tick()
+        except Exception as exc:                # the clock must survive one bad day
+            log.error("clock: %s", where(exc))
+            self._failed("inside", "", f"clock: {where(exc)}")
+
     def run_clock(self, stop: threading.Event):
+        self.started = True
         try:
             self.reindex()
         except Exception as exc:
             log.error("first index: %s", where(exc))
-        tries, wait = 0, 0
         while not stop.wait(20):
-            try:
-                # Late the same morning is better than never, so a power cut or a sleeping ntfy only delays it.
-                if self.s.ntfy_url and self.s.ntfy_token and self.due("briefing", self.s.brief_at, 4):
-                    tries, wait = 12, 0
-                if tries and wait <= 0:
-                    tries, wait = (0, 0) if briefing.push(self.s, self.briefing()) else (tries - 1, 15)
-                wait -= 1
-                if self.due("index", self.s.index_at, 20):
-                    self.reindex()
-            except Exception as exc:                # the clock must survive one bad day
-                log.error("clock: %s", where(exc))
-                self._failed("inside", "", f"clock: {where(exc)}")
+            self.safe_tick()
