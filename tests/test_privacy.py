@@ -47,6 +47,13 @@ def test_private_text_never_reaches_claude(brain, claude_saw):
         assert CANARY not in json.dumps(call["env"])
 
 
+def test_a_note_marked_private_is_for_the_private_half_only(brain, claude_saw):
+    assert any("zebra-locked-note" in h.passage.text for h in brain.stores[PRIVATE].search("zebra locked note"))
+    brain.reply("What does the zebra locked note say about the backup?", PUBLIC)
+    assert claude_saw() and "zebra-locked-note" not in json.dumps(claude_saw())
+    assert not any("zebra" in h.passage.text for h in brain.stores[PUBLIC].search("zebra locked note"))
+
+
 def test_claude_gets_no_other_secret(brain, claude_saw, monkeypatch):
     monkeypatch.setenv("LUWAK_VENICE_KEY", "venice-secret")
     monkeypatch.setenv("LUWAK_API_KEY", KEY)

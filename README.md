@@ -37,7 +37,7 @@ sources and ends with what it searched for. Paste an address to have that page r
 - Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent. It is asked
   again every day.
 - A source without a clear privacy level, or a public folder that overlaps a private one, stops luwak from starting.
-- Notes marked `private: true` or `local_only: true` are never read.
+- Notes marked `private: true` are read by `luwak-private` only. Notes marked `local_only: true`, and folders named `_noai`, are never read.
 - House commands, briefing requests and questions about your money never reach a model. Earlier messages in a chat aren't sent either.
 - "Turn them on again" works right after a house command in the same chat. If it isn't clear what "them" is, nothing is changed.
   Questions still stand alone, so ask each one in full.

@@ -17,7 +17,7 @@ PAGE = {"title": "Restic [docs]", "url": "https://restic.test/docs", "content": 
 class FakeVenice:
     """Answers like Venice and keeps every request, in order, as (path, body)."""
 
-    def __init__(self, searches="WEB: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [3].", results=None, status=200,
+    def __init__(self, searches="WEB: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [4].", results=None, status=200,
                  privacy="private", efforts=("low", "high", "max")):
         self.sent, self.searches, self.answer = [], searches, answer
         self.results, self.status, self.privacy, self.efforts = [PAGE] if results is None else results, status, privacy, efforts
@@ -135,9 +135,9 @@ def test_at_most_three_searches(ask):
 
 
 def test_an_address_in_the_question_is_opened(ask):
-    v = FakeVenice(searches="NONE", answer="It says seven [3].")
+    v = FakeVenice(searches="NONE", answer="It says seven [4].")
     got = ask(v, "What does https://pages.test/x say about the backup?")
-    assert v.to("augment/scrape") == [{"url": "https://pages.test/x"}] and "It says seven [1]" in got and "Opened: https://pages.test/x" in got
+    assert v.to("augment/scrape") == [{"url": "https://pages.test/x"}] and "It says seven [1]" in got and "· https://pages.test/x" in got and "Opened: https://pages.test/x" in got
 
 
 @pytest.mark.parametrize("words, want", [

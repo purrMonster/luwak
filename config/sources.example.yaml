@@ -1,6 +1,6 @@
 # What luwak reads. Copy to sources.yaml. Every source must say its tier:
 #   public   answered by Claude      private   answered only by a Venice private model
-# Notes with `private: true` or `local_only: true` in their properties are never read, in either tier.
+# A note with `private: true` in its properties is read in private sources only; one with `local_only: true` nowhere.
 sources:
   - {name: purrbrews-containers, tier: public, url: "https://github.com/purrMonster/purrbrews-containers", exclude: ["deprecated/*"]}
   - {name: purrbrews-bootstrap, tier: public, url: "https://github.com/purrMonster/purrbrews-bootstrap"}

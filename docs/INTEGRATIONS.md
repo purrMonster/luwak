@@ -112,8 +112,8 @@ Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only re
 - **luwak needs:** a Forgejo user of its own, not an admin, added to the vault with **Read** only, and a token of that user
   with the scope `read:repository`. It goes into luwak's settings as `VAULT_TOKEN`, typed on the node.
 - **Address:** `http://forgejo:3000/<owner>/vault.git`, on the node's own Docker network.
-- **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier, so notes sent to
-  meowmery with its Private switch on never reach luwak.
+- **Notes to hold back** carry `local_only: true`; luwak never reads those. `private: true`, which meowmery's Private switch sets,
+  keeps a note from Claude: only `luwak-private` reads it, through Venice's private model.
 - **Left out by the example settings:** `from-repo/`, which repeats the public repos. Every other folder is read, a diary included.
 - **Done when:** luwak can fetch the vault, and a push with its token is refused. This held on a test Gitea 28.5.0, the
   project Forgejo came from, with a made-up vault.
