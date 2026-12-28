@@ -6,7 +6,7 @@
 - [x] Task 4: private answers through Venice: seen in the owner's chat, 2026-12-24
 - [x] Task 5: typed house control through Home Assistant's MCP server: a real light off, and on at full brightness (owner's chat, 2026-12-24)
 - [x] Task 6: basic briefing: built, and spoken in the PC Room (owner, 2026-12-24)
-- [ ] The 08:00 briefing on the phone: Vikunja token and ntfy login in place, a test push from luwak's token landed on the phone (owner, 2026-12-28). Still to see: the real 08:00 push on 2026-12-29 (owner)
+- [ ] The 08:00 briefing on the phone: Vikunja token made and ntfy login merged in the fleet (2026-12-28); the first test push did not reach the phone, cause not found yet (owner)
 - [x] Task 7: grinder stack: 0.2.0 healthy on 2026-12-24, 0.2.2 since the same day
 - [x] Task 8: email highlights: built
 - [ ] Email highlights with a real mailbox: an app password (owner)
@@ -20,17 +20,16 @@
 
 ---
 
-## 2026-12-28 — The phone briefing: ntfy login by the fleet, Vikunja token, a test push
+## 2026-12-28 — The phone briefing: ntfy login by the fleet, Vikunja token
 
 **Done.** luwak's ntfy login is now made on sieve by the fleet and its token carried to grinder (purrbrews-containers
 PR 221, merged by the owner). The owner made a Vikunja token with only Tasks → Read all and gave it to grinder's setup.
-A test push with luwak's token landed on the owner's phone (owner, 2026-12-28).
+The first test push ran on grinder but nothing reached the owner's phone (owner, 2026-12-28); cause not found yet.
 **Why.** The 08:00 briefing on the phone was the one open owner step for luwak v0 (due 2026-12-31).
-**Not checked.** The two refusals (403 on `purrbrews-alerts`, no read on `luwak-briefing`): the test's output wasn't
-seen. The real 08:00 push, with tasks in it, comes on 2026-12-29. The Vikunja token expires in a month (around 2027-01-28);
+**Not checked.** The test's status codes weren't seen, so neither the publish nor the two refusals are confirmed. The real 08:00 push, with tasks in it, comes on 2026-12-29. The Vikunja token expires in a month (around 2027-01-28);
 after that the briefing says it couldn't check tasks, so make a new one before then.
 **How to undo.** Delete the Vikunja token in Vikunja; revert PR 221 in the fleet and run `--only ntfy,luwak`.
-**Where we stopped / next step.** Owner confirms the 08:00 push on 2026-12-29, then tick the backlog line.
+**Where we stopped / next step.** Find why the test push didn't arrive (status codes, the carried token, the phone's subscription), then the 08:00 push on 2026-12-29.
 — Claude
 
 ## 2026-12-24 — 0.3.1: money questions in the chat
