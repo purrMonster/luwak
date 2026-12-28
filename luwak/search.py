@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
-from .notes import Passage
+from .notes import Passage, day_of
 
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "   # bge models expect it
 STOP = set("a an and are as at be by did do does for from had has have how i in is it its me my of on or our "
@@ -61,6 +61,10 @@ class Store:
                 heading TEXT, text TEXT, vec BLOB);
             CREATE VIRTUAL TABLE IF NOT EXISTS f USING fts5(path, heading, text, tokenize='porter unicode61');
         """)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(p)")}
+        for col, kind in (("day", "TEXT DEFAULT ''"), ("pos", "INTEGER DEFAULT 0")):      # new in 0.3.2; the next read fills them
+            if col not in have:
+                self.db.execute(f"ALTER TABLE p ADD COLUMN {col} {kind}")
         self._load()
 
     def _load(self):
@@ -93,6 +97,8 @@ class Store:
                                       (sha, p.source, p.path, p.heading, p.text))
                 self.db.execute("INSERT INTO f(rowid,path,heading,text) VALUES(?,?,?,?)",
                                 (cur.lastrowid, f"{p.source} {p.path}", p.heading, p.text))
+            # Not part of the fingerprint, so a new date or place in the file costs no new vector.
+            self.db.executemany("UPDATE p SET day=?, pos=? WHERE sha=?", [(p.day, i, sha) for i, (sha, p) in enumerate(want.items())])
         return {"added": len(want.keys() - have.keys()), "removed": len(have.keys() - want.keys())}
 
     def drop_except(self, sources: set[str]):
@@ -123,6 +129,26 @@ class Store:
             self._load()
         return problem
 
+    def recent(self, since: str, until: str, k: int = 20) -> list[Passage]:
+        """What is dated in these days. The start of every entry comes before the rest of any, and files take turns, so a
+        long runbook can't fill all the places."""
+        with self.lock:
+            rows = self.db.execute("SELECT source, path, heading, text, day FROM p WHERE day BETWEEN ? AND ? "
+                                   "ORDER BY day DESC, source, path, heading = '(properties)', pos", (since, until)).fetchall()
+        entries, files, ranked = {}, {}, []
+        for row in rows:
+            trail = row[2].split(" > ")
+            top = next((i for i, t in enumerate(trail) if day_of(t)), -1)
+            file, entry = row[:2], (*row[:2], row[4], *trail[:top + 1])
+            if entry not in entries:
+                entries[entry] = [files.get(file, 0), 0]
+                files[file] = files.get(file, 0) + 1
+            nth, part = entries[entry]
+            entries[entry][1] += 1
+            ranked.append((part, nth, Passage(row[0], self.tier, *row[1:])))
+        ranked.sort(key=lambda r: r[:2])            # stable, so the newest stays first
+        return [p for *_, p in ranked[:k]]
+
     def search(self, query: str, k: int = 8, mode: str = "hybrid") -> list[Hit]:
         ranks: list[list[int]] = []
         if mode in ("hybrid", "keyword"):
@@ -148,7 +174,7 @@ class Store:
         hits, per_file = [], {}
         with self.lock:
             for i in sorted(score, key=lambda i: (-score[i], i)):
-                row = self.db.execute("SELECT source, path, heading, text FROM p WHERE id=?", (i,)).fetchone()
+                row = self.db.execute("SELECT source, path, heading, text, day FROM p WHERE id=?", (i,)).fetchone()
                 if not row or per_file.get(row[:2], 0) >= PER_FILE:
                     continue
                 per_file[row[:2]] = per_file.get(row[:2], 0) + 1

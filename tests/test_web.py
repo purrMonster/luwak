@@ -17,7 +17,7 @@ PAGE = {"title": "Restic [docs]", "url": "https://restic.test/docs", "content": 
 class FakeVenice:
     """Answers like Venice and keeps every request, in order, as (path, body)."""
 
-    def __init__(self, searches="SEARCH: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [3].", results=None, status=200,
+    def __init__(self, searches="WEB: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [3].", results=None, status=200,
                  privacy="private", efforts=("low", "high", "max")):
         self.sent, self.searches, self.answer = [], searches, answer
         self.results, self.status, self.privacy, self.efforts = [PAGE] if results is None else results, status, privacy, efforts
@@ -33,7 +33,7 @@ class FakeVenice:
             return httpx.Response(self.status, json={"query": body["query"], "results": self.results})
         if r.url.path.endswith("/scrape"):
             return httpx.Response(self.status, json={"url": body["url"], "content": "# A page\n\nIt says seven.", "format": "markdown"})
-        first = body["messages"][0]["content"].startswith("You decide what to look up")
+        first = body["messages"][0]["content"].startswith("You prepare the search")
         return httpx.Response(200, json={"choices": [{"message": {"content": self.searches if first else self.answer}}]})
 
     def to(self, path):
@@ -93,7 +93,7 @@ def test_a_page_cannot_end_the_passages_early(ask):
     v = FakeVenice()
     ask(v)
     prompt = v.sent[-1][1]["messages"][1]["content"]
-    assert prompt.count("</passages>") == 1 and "Restic 0.19 is out." in prompt and "dated 2026-12-01" in prompt
+    assert prompt.count("</passages>") == 1 and "Restic 0.19 is out." in prompt and "· 2026-12-01" in prompt
 
 
 @pytest.mark.parametrize("trap", [
@@ -129,7 +129,7 @@ def test_only_a_clear_search_line_is_searched(ask, reply):
 
 
 def test_at_most_three_searches(ask):
-    v = FakeVenice(searches="\n".join(f"- SEARCH: thing {i}" for i in range(9)))
+    v = FakeVenice(searches="\n".join(f"- WEB: thing {i}" for i in range(9)))
     ask(v)
     assert [b["query"] for b in v.to("augment/search")] == ["thing 0", "thing 1", "thing 2"]
 
@@ -151,7 +151,7 @@ def test_what_the_owner_says_about_the_web(words, want):
 def test_ask_mode_and_off(ask):
     v = FakeVenice(answer="Set [1].")
     ask(v, web="ask")
-    assert len(v.sent) == 1
+    assert v.to("augment/search") == []
     ask(v, "Search the web for the newest restic backup", web="ask")
     assert len(v.to("augment/search")) == 1
     v = FakeVenice(answer="Set [1].")

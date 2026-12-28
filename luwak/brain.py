@@ -15,7 +15,7 @@ from . import __version__, briefing, money, notes, web
 from .config import PRIVATE, PUBLIC, Settings
 from .failures import Failures
 from .house import NOTHING, HomeAssistant, House, HouseError, is_house, offered, strip_wake
-from .models import ClaudeCode, Model, ModelError, Venice
+from .models import ClaudeCode, Model, ModelError, Plan, Venice
 from .search import Embedder, Store
 
 log = logging.getLogger("luwak")
@@ -307,21 +307,24 @@ class Brain:
         answer = self._ask(question, tier)
         return inert(answer) if tier == PRIVATE else answer
 
-    def _look_up(self, question: str) -> tuple[list[notes.Passage], str]:
+    def _plan(self, question: str) -> tuple[Plan, str]:
+        """How to search, chosen before any note is read and without them: part of it goes to a search engine, see web.py."""
+        try:
+            return self.models[PRIVATE].plan(question, f"{self.now():%A %d %B %Y}"), ""
+        except ModelError as exc:
+            log.warning("plan: %s", exc)
+            return Plan(), str(exc)
+
+    def _look_up(self, question: str, plan: Plan, problem: str) -> tuple[list[notes.Passage], str]:
         """Web pages for a private question, and a line that says what was searched for or why it wasn't."""
         asked, urls = web.wanted(question), web.addresses(question)
         if not self.web or asked is False or self.s.web == "ask" and not asked:
             return [], ""
-        try:
-            # Before the notes are searched, and without them: see web.py.
-            searches = self.models[PRIVATE].searches(question, f"{self.now():%d %B %Y}")
-        except ModelError as exc:
-            log.warning("web: %s", exc)
-            self._failed("web", question, str(exc), PRIVATE)
-            searches = []
-            if not urls:
-                return [], f"I didn't look on the web: {exc}."
+        searches = list(plan.web)
         if not searches and not urls:
+            if problem:
+                self._failed("web", question, problem, PRIVATE)
+                return [], f"I didn't look on the web: {problem}."
             return [], "I didn't search the web: I found nothing to look up without your private details." if asked else ""
         if not self._spend("web"):
             return [], "I didn't look on the web: today's limit is reached. It resets at midnight."
@@ -336,19 +339,42 @@ class Brain:
             said.append("Problem: " + "; ".join(problems))
         return pages, ". ".join(said) + "."
 
+    def _gather(self, question: str, plan: Plan) -> list[notes.Passage]:
+        """Notes for a private question: what is dated in the days it asks about, then the best of several searches."""
+        # The private side may also read the public notes; never the other way round.
+        private, public = self.stores[PRIVATE], self.stores[PUBLIC]
+        dated: list[notes.Passage] = []
+        fits = lambda p: True
+        if plan.since:
+            until = plan.until or str(self.now().date())
+            mine = private.recent(plan.since, until, 30)
+            repos = public.recent(plan.since, until, 30)
+            mine = mine[:max(15, 30 - len(repos))]
+            dated = mine + repos[:30 - len(mine)]
+            fits = lambda p: not p.day or plan.since <= p.day <= until
+            if len(dated) < 5:              # a quiet time: the last things before it say more than nothing
+                dated = private.recent("0001-01-01", until, 8) + public.recent("0001-01-01", until, 8)
+        score: dict[notes.Passage, float] = {}
+        for words in dict.fromkeys((question, *plan.notes)):
+            for hit in private.search(words) + public.search(words):
+                score[hit.passage] = score.get(hit.passage, 0.0) + hit.score
+        best = sorted(filter(fits, score), key=lambda p: -score[p])[:12 if dated else 24]
+        return list(dict.fromkeys(dated + best))
+
     def _ask(self, question: str, tier: str) -> str:
         if tier not in self.stores:
             return "The private half is switched off."
         question, limit = question[:2000], "I've reached today's limit for this model. It resets at midnight."
         pages, looked = [], ""
-        if tier == PRIVATE:      # the private side may also read the public notes; never the other way round
+        if tier == PRIVATE:
             if not self._spend(tier):
                 return limit
-            pages, looked = self._look_up(question)
-            hits = sorted(self.stores[tier].search(question) + self.stores[PUBLIC].search(question), key=lambda h: -h.score)[:14]
+            plan, problem = self._plan(question)
+            pages, looked = self._look_up(question, plan, problem)
+            hits = self._gather(question, plan)
         else:
-            hits = self.stores[tier].search(question)
-        found = [h.passage for h in hits] + pages
+            hits = [h.passage for h in self.stores[tier].search(question)]
+        found = hits + pages
         after = f"\n\n{looked}" if looked else ""
         if not found:
             return NOT_FOUND + after

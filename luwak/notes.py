@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -17,6 +18,8 @@ MAX_CHARS = 1400
 MAX_FILE = 2_000_000
 SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules", "_noai"}
 PRIVATE_LINE = re.compile(r"^\s*[\"']?(private|local[_-]only)[\"']?\s*:(?!\s*[\"']?(false|no|off)\b)", re.M | re.I)
+ISO = re.compile(r"(?<!\d)20\d\d-\d\d-\d\d(?!\d)")
+DATED = ("updated", "modified", "last_activity", "date", "created")      # a note's own date, the best one first
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
@@ -27,6 +30,7 @@ class Passage:
     path: str
     heading: str
     text: str
+    day: str = ""          # 2026-12-24, if a heading, the file's name or its properties say so
 
 
 class SyncError(Exception):
@@ -99,6 +103,16 @@ def _kept_back(meta: dict) -> bool:
     return False
 
 
+def day_of(text) -> str:
+    """The first real date in it."""
+    for found in ISO.findall(str(text)):
+        try:
+            return date.fromisoformat(found).isoformat()
+        except ValueError:
+            continue
+    return ""
+
+
 def _split(text: str) -> list[str]:
     out, cur = [], ""
     for para in re.split(r"\n\s*\n", text):
@@ -122,7 +136,9 @@ def passages(src: Source, rel: str, text: str) -> list[Passage]:
     meta, front, body = _front(text)
     if _kept_back(meta):
         return []
-    out = [Passage(src.name, src.tier, rel, "(properties)", front[:MAX_CHARS])] if front else []
+    keys = {str(k).strip().lower(): v for k, v in meta.items()}
+    whole = day_of(rel) or next(filter(None, (day_of(keys.get(k, "")) for k in DATED)), "")
+    out = [Passage(src.name, src.tier, rel, "(properties)", front[:MAX_CHARS], whole)] if front else []
     trail: list[tuple[int, str]] = []
     buf: list[str] = []
     fence = False
@@ -131,7 +147,8 @@ def passages(src: Source, rel: str, text: str) -> list[Passage]:
         body = "\n".join(buf).strip()
         if body:
             head = " > ".join(t for _, t in trail) or rel
-            out.extend(Passage(src.name, src.tier, rel, head, c) for c in _split(body))
+            day = next(filter(None, (day_of(t) for _, t in reversed(trail))), whole)
+            out.extend(Passage(src.name, src.tier, rel, head, c, day) for c in _split(body))
         buf.clear()
 
     for line in body.splitlines():

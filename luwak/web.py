@@ -1,7 +1,7 @@
 """Looking things up on the web, through Venice's search.
 
 What leaves the house is a search's words, or an address the owner typed. The words come from a model that was shown the
-question and nothing else (`Venice.searches`), so nothing here can hold a line from a note. Venice's own web search inside
+question and nothing else (`Venice.plan`), so nothing here can hold a line from a note. Venice's own web search inside
 a chat is not used: it makes up its searches from the whole message, and that message holds the notes.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 import httpx
 
 from .config import PUBLIC
-from .notes import Passage
+from .notes import Passage, day_of
 
 PROVIDER = "exa"          # Venice lists it as keeping nothing
 SEARCHES, PER_SEARCH, PAGES, OPEN = 3, 5, 8, 2
@@ -81,8 +81,7 @@ class Web:
         def keep(url, title, text, limit, date=""):
             url, text = str(url or ""), _plain(str(text or ""), limit)
             if text and url not in pages and URL.fullmatch(url):
-                day = f"dated {str(date)[:10]}\n" if date else ""
-                pages[url] = Passage("web", PUBLIC, url, _title(str(title or ""), url), day + text)
+                pages[url] = Passage("web", PUBLIC, url, _title(str(title or ""), url), text, day_of(date))
 
         for url in urls[:OPEN]:
             try:

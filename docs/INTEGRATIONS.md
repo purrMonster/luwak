@@ -114,7 +114,7 @@ Forgejo on grinder holds the vault. meowmery adds new notes to it. luwak only re
 - **Address:** `http://forgejo:3000/<owner>/vault.git`, on the node's own Docker network.
 - **Notes to hold back** carry `private: true` or `local_only: true`. luwak skips those in every tier, so notes sent to
   meowmery with its Private switch on never reach luwak.
-- **Left out by the example settings:** `journal/`, and `from-repo/`, which repeats the public repos.
+- **Left out by the example settings:** `from-repo/`, which repeats the public repos. Every other folder is read, a diary included.
 - **Done when:** luwak can fetch the vault, and a push with its token is refused. This held on a test Gitea 28.5.0, the
   project Forgejo came from, with a made-up vault.
 

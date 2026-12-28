@@ -30,7 +30,12 @@
   passages like notes, with their address as the source. Only in `luwak-private`; Claude's half is unchanged.
 - The model that chooses the searches sees the question and nothing else, before the notes are searched. Venice's own search inside a chat
   (`enable_web_search`) was not used: it would make its searches from a message that holds the notes.
-- New instructions for Venice: connect notes, conclude, name its own conclusions, up to 400 words. 14 passages instead of 10.
+- The owner asked "What did I accomplish recently?" and got "That's not in your notes" (2026-12-28). Its words are in no note that answers it, and
+  luwak didn't know when anything was written. Now the same first step also turns the question into up to five searches in the words
+  a note would use, and into days. Passages carry the date of their heading, file name or properties. A question about a time reads up to
+  30 passages from those days: the start of every entry first, files in turn. Other questions read up to 24, before 10.
+- The size of the passages is unchanged. It wasn't the cause, and changing it would mean new vectors for every note.
+- New instructions for Venice: connect notes, conclude, name its own conclusions, judge what matters most, up to 400 words.
   Thinking is set to the most the model offers. The rule that an answer must cite something stays.
 - Addresses a model makes up are removed from private answers, since web pages can now try to steer it.
 - Default model `z-ai-glm-5-4`. Before, there was none, so a key without a model now switches the private half on.
@@ -48,6 +53,9 @@ Kimi scores highest but can run past the 300 seconds that Open WebUI waits. The 
 
 **On grinder.** The stack passes a `LUWAK_VENICE_MODEL` set by the owner, which wins over the default. Empty it to get the default. `LUWAK_WEB`,
 `LUWAK_WEB_DAILY` and `LUWAK_VENICE_EFFORT` aren't in the stack yet; without them the defaults apply, so the web is on.
+
+**Tried.** On four of the real public repos, without a model: 14 to 28 December gave 30 passages from 12 files in four projects, all of them
+releases, finished work and project cards. The index gets its dates at the first read after the update, without new vectors.
 
 **Not checked.** No real Venice answer, search or opened page: there is no key here. The requests follow Venice's published guide.
 

@@ -19,7 +19,13 @@ Notes are cut into passages by heading, kept in one SQLite file per privacy leve
 meaning. An answer that cites no passage is replaced by "That's not in your notes."
 
 In `luwak-private` the model is told to connect notes, draw conclusions and say which ones are its own. It thinks as hard as it can, so an
-answer can take a minute or more. If a question needs the web, luwak searches first, reads the pages beside your notes, lists the pages as
+answer can take a minute or more.
+
+Before it reads a note, the model turns the question into several searches in the words your notes would use, and works out which days it is
+about. "What did I accomplish recently?" then reads everything dated in the last 14 days, from every project in turn. A date counts when it stands in
+a heading, the file's name or the note's properties.
+
+If a question needs the web, luwak searches first, reads the pages beside your notes, lists the pages as
 sources and ends with what it searched for. Paste an address to have that page read. "Search the web for…" asks for it,
 "only my notes" or "don't search the web" rules it out.
 
