@@ -3,7 +3,7 @@
 A personal assistant for one person: ask your own notes a question and get an answer with its source, or
 "That's not in your notes."
 
-**State on 2026-12-24:** 0.2.2 runs on the owner's node. Answers from public and private notes, lights by chat and the spoken briefing
+**State on 2026-12-24:** 0.2.2 runs on the owner's node. Web search (0.3.2, 2026-12-28) hasn't been tried with a real Venice key. Answers from public and private notes, lights by chat and the spoken briefing
 have worked there. The push to the phone, email highlights and room cleaning are tested on copies only.
 
 ## How it works
@@ -13,10 +13,21 @@ luwak appears in Open WebUI as two models. You pick the model, so you pick the p
 | Model | Reads | Answered by |
 |---|---|---|
 | `luwak-public` | The public repos | Claude Code, on the owner's plan |
-| `luwak-private` | The vault, and the public repos | A Venice model that Venice lists as private |
+| `luwak-private` | The vault, the public repos and, when a question needs it, the web | A Venice model that Venice lists as private |
 
 Notes are cut into passages by heading, kept in one SQLite file per privacy level, and searched by words and by
 meaning. An answer that cites no passage is replaced by "That's not in your notes."
+
+In `luwak-private` the model is told to connect notes, draw conclusions and say which ones are its own. It thinks as hard as it can, so an
+answer can take a minute or more.
+
+Before it reads a note, the model turns the question into several searches in the words your notes would use, and works out which days it is
+about. "What did I accomplish recently?" then reads everything dated in the last 14 days, from every project in turn. A date counts when it stands in
+a heading, the file's name or the note's properties.
+
+If a question needs the web, luwak searches first, reads the pages beside your notes, lists the pages as
+sources and ends with what it searched for. Paste an address to have that page read. "Search the web for…" asks for it,
+"only my notes" or "don't search the web" rules it out.
 
 ## Rules held in code
 
@@ -26,7 +37,7 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
 - Nothing falls back from private to public. If Venice can't confirm that its model is private, nothing is sent. It is asked
   again every day.
 - A source without a clear privacy level, or a public folder that overlaps a private one, stops luwak from starting.
-- Notes marked `private: true` or `local_only: true` are never read.
+- Notes marked `private: true` are read by `luwak-private` only. Notes marked `local_only: true`, and folders named `_noai`, are never read.
 - House commands, briefing requests and questions about your money never reach a model. Earlier messages in a chat aren't sent either.
 - "Turn them on again" works right after a house command in the same chat. If it isn't clear what "them" is, nothing is changed.
   Questions still stand alone, so ask each one in full.
@@ -36,6 +47,11 @@ meaning. An answer that cites no passage is replaced by "That's not in your note
   words. "Failures in full" shows them, in a `luwak-private` chat only.
 - Pictures, HTML and code blocks a page would run are made plain text in private answers. Otherwise a note with
   hidden instructions could send other notes away inside a picture's address.
+- A web search never holds a line from a note. Its words are chosen before the notes are searched, by the private model, from your question
+  alone. So the words of a question can reach a search engine, through Venice and without your name. Venice's own search inside a chat stays off, because it would
+  read the notes.
+- A web address in a private answer is removed unless it stood word for word in your question, a note or a page. Otherwise a page
+  with hidden instructions could get a note put inside a link for you to click.
 - With the private half off, luwak deletes its own copy of the vault and its index. The vault itself is never written to.
 - Only the owner's Open WebUI account gets answers.
 
@@ -63,7 +79,11 @@ docker run -d --name luwak --read-only --tmpfs /tmp -p 8791:8000 \
 | `LUWAK_API_KEY` | yes | What Open WebUI signs in with; 24 characters or more |
 | `LUWAK_OWNERS` | yes | The email of the Open WebUI account that may use luwak |
 | `CLAUDE_CODE_OAUTH_TOKEN` | for public answers | From `claude setup-token` |
-| `LUWAK_VENICE_KEY`, `LUWAK_VENICE_MODEL` | for private answers | Without both, the private half is off |
+| `LUWAK_VENICE_KEY` | for private answers | Without it, the private half is off |
+| `LUWAK_VENICE_MODEL` | no | Default `z-ai-glm-5-4`; must be one that Venice lists as private |
+| `LUWAK_VENICE_EFFORT` | no | How hard it thinks: `low`, `medium`, `high`, `xhigh` or `max` (default). A level the model doesn't have becomes the next lower one |
+| `LUWAK_WEB` | no | `auto` (default) searches when a question needs it, `ask` only when you say so or paste an address, `off` never |
+| `LUWAK_WEB_DAILY` | no | Questions a day that may use the web, default 50. Each costs up to $0.05 for searches and pages |
 | `LUWAK_EMBED_URL` | no | Embedding service; without it, search is by words only |
 | `LUWAK_CLAUDE_MODEL` | no | Default `sonnet` |
 | `LUWAK_CLAUDE_DAILY`, `LUWAK_VENICE_DAILY` | no | Questions a day, default 100 each |

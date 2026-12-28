@@ -1,6 +1,6 @@
 # What luwak reads. Copy to sources.yaml. Every source must say its tier:
 #   public   answered by Claude      private   answered only by a Venice private model
-# Notes with `private: true` or `local_only: true` in their properties are never read, in either tier.
+# A note with `private: true` in its properties is read in private sources only; one with `local_only: true` nowhere.
 sources:
   - {name: purrbrews-containers, tier: public, url: "https://github.com/purrMonster/purrbrews-containers", exclude: ["deprecated/*"]}
   - {name: purrbrews-bootstrap, tier: public, url: "https://github.com/purrMonster/purrbrews-bootstrap"}
@@ -11,5 +11,5 @@ sources:
   - {name: tabbyTally, tier: public, url: "https://github.com/purrMonster/tabbyTally"}
 
   # The vault, from Forgejo on the same node. VAULT_TOKEN is a token of luwak's own Forgejo user, read access only.
-  # from-repo/ holds copies of the public repos above. journal/ is left out until its owner wants it searched.
-  # - {name: vault, tier: private, url: "http://forgejo:3000/OWNER/vault.git", token_env: VAULT_TOKEN, exclude: ["from-repo/*", "*/from-repo/*", "journal/*"]}
+  # from-repo/ holds copies of the public repos above. Every other folder is read; add "journal/*" to the list to keep a diary out.
+  # - {name: vault, tier: private, url: "http://forgejo:3000/OWNER/vault.git", token_env: VAULT_TOKEN, exclude: ["from-repo/*", "*/from-repo/*"]}

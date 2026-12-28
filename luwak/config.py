@@ -9,6 +9,8 @@ from pathlib import Path
 import yaml
 
 PUBLIC, PRIVATE = "public", "private"
+# The strongest of Venice's private models that still answers within a minute or so (compared on 2026-12-28 in PR 14).
+VENICE_MODEL = "z-ai-glm-5-4"
 
 
 @dataclass(frozen=True)
@@ -34,8 +36,11 @@ class Settings:
     claude_daily: int = 100
     venice_url: str = "https://api.venice.ai/api/v1"
     venice_key: str = ""
-    venice_model: str = ""
+    venice_model: str = VENICE_MODEL
+    venice_effort: str = "max"
     venice_daily: int = 100
+    web: str = "auto"
+    web_daily: int = 50
     hass_url: str = ""
     hass_token: str = ""
     vikunja_url: str = ""
@@ -100,7 +105,8 @@ def from_env(env=os.environ) -> Settings:
         claude_bin=g("CLAUDE_BIN", "claude"), claude_model=g("CLAUDE_MODEL", "sonnet"),
         claude_daily=int(g("CLAUDE_DAILY", "100")),
         venice_url=g("VENICE_URL", "https://api.venice.ai/api/v1").rstrip("/"),
-        venice_key=g("VENICE_KEY"), venice_model=g("VENICE_MODEL"), venice_daily=int(g("VENICE_DAILY", "100")),
+        venice_key=g("VENICE_KEY"), venice_model=g("VENICE_MODEL", VENICE_MODEL), venice_daily=int(g("VENICE_DAILY", "100")),
+        venice_effort=g("VENICE_EFFORT", "max").lower(), web=g("WEB", "auto").lower(), web_daily=int(g("WEB_DAILY", "50")),
         hass_url=g("HASS_URL"), hass_token=g("HASS_TOKEN"),
         vikunja_url=g("VIKUNJA_URL").rstrip("/"), vikunja_token=g("VIKUNJA_TOKEN"),
         ntfy_url=g("NTFY_URL").rstrip("/"), ntfy_topic=g("NTFY_TOPIC", "luwak-briefing"), ntfy_token=g("NTFY_TOKEN"),
@@ -120,6 +126,10 @@ def from_env(env=os.environ) -> Settings:
     for name, at in (("LUWAK_INDEX_AT", s.index_at), ("LUWAK_BRIEF_AT", s.brief_at)):
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
             raise ValueError(f"{name} must be a time such as 03:30")
+    if s.web not in ("auto", "ask", "off"):
+        raise ValueError("LUWAK_WEB must be auto, ask or off")
+    if s.venice_effort not in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
+        raise ValueError("LUWAK_VENICE_EFFORT must be none, minimal, low, medium, high, xhigh or max")
     if s.speak_key and (len(s.speak_key) < 24 or s.speak_key == s.api_key):
         raise ValueError("LUWAK_SPEAK_KEY must be at least 24 characters and differ from LUWAK_API_KEY")
     return s
