@@ -16,9 +16,46 @@
 - [ ] The spoken briefing said that it couldn't check something, heard as "emails" though no mailbox is set. Find out what: "brief me" in the chat names it
 - [ ] Task 11: scores on the 20 public questions, on grinder, and on 10 private ones the owner writes
 - [ ] Tingu cleaning a real room, by chat and by voice
+- [ ] Web search and the new default model with a real Venice key, on grinder
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-28 — 0.3.2: the private half can use the web, thinks harder, and has a stronger default model
+
+**Why.** The owner asked that Venice can browse the internet and make deeper inferences, and for a more powerful default model.
+
+**What.**
+- `luwak/web.py`: up to three searches for a question, and up to two addresses the owner typed, through Venice's search. Pages are
+  passages like notes, with their address as the source. Only in `luwak-private`; Claude's half is unchanged.
+- The model that chooses the searches sees the question and nothing else, before the notes are searched. Venice's own search inside a chat
+  (`enable_web_search`) was not used: it would make its searches from a message that holds the notes.
+- New instructions for Venice: connect notes, conclude, name its own conclusions, up to 400 words. 14 passages instead of 10.
+  Thinking is set to the most the model offers. The rule that an answer must cite something stays.
+- Addresses a model makes up are removed from private answers, since web pages can now try to steer it.
+- Default model `z-ai-glm-5-4`. Before, there was none, so a key without a model now switches the private half on.
+
+**Why GLM-5.4.** Venice's own list and Artificial Analysis, 2026-12-28. Seconds are the time to the first word of an answer.
+
+| Private model | Intelligence Index | Seconds | $ per million tokens, in / out |
+|---|---|---|---|
+| Kimi K3.1 Pro (max) | 43 | 149 to 164 | 2.00 / 10.00 |
+| Qwen 4 Max | 39 | 78 | 1.88 / 5.63 |
+| GLM-5.4 (max) | 37 | 30 to 35 | 1.40 / 4.40 |
+| Grok 4.7 (xhigh) | 34 | 55 | 2.27 / 6.80 |
+
+Kimi scores highest but can run past the 300 seconds that Open WebUI waits. The times are from the makers' own services, not Venice's.
+
+**On grinder.** The stack passes a `LUWAK_VENICE_MODEL` set by the owner, which wins over the default. Empty it to get the default. `LUWAK_WEB`,
+`LUWAK_WEB_DAILY` and `LUWAK_VENICE_EFFORT` aren't in the stack yet; without them the defaults apply, so the web is on.
+
+**Not checked.** No real Venice answer, search or opened page: there is no key here. The requests follow Venice's published guide.
+
+**Undo.** `LUWAK_WEB=off` for the web, or pin the version before. No data changes.
+
+**Next.** The owner merges and tags `v0.3.2`; then the pin moves in the fleet repo.
+
+— Claude
 
 ## 2026-12-24 — 0.3.1: money questions in the chat
 

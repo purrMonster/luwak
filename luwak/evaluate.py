@@ -41,6 +41,7 @@ def main():
     data = yaml.safe_load(open(args.questions, encoding="utf-8"))
     tier, qs = data["tier"], data["questions"]
     brain = Brain(from_env())
+    brain.web = None        # the score is about the notes
     if not args.no_index:
         print(brain.reindex())
     print(brain.stores[tier].counts())

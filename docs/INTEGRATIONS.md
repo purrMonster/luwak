@@ -97,7 +97,10 @@ For the thread doing the update.
 ## 7. Venice
 
 - An API key for inference only, with a spending cap: `LUWAK_VENICE_KEY`.
-- `LUWAK_VENICE_MODEL` must be a model that `GET /models` lists with `model_spec.privacy: "private"`. luwak checks this
+- The same key pays for web searches and opened pages (`/augment/search`, `/augment/scrape`): $0.01 each, at most five for a question
+  ([Venice's guide](https://docs.venice.ai/guides/tools/web-retrieval), read on 2026-12-28). luwak asks for Exa, which Venice lists as
+  keeping nothing. Both are marked experimental, so they may change; if they fail, luwak answers from the notes and says so.
+- `LUWAK_VENICE_MODEL` (default `z-ai-glm-5-4`) must be a model that `GET /models` lists with `model_spec.privacy: "private"`. luwak checks this
   before the first question after each start and once a day, and sends nothing otherwise.
 - Venice says it keeps no prompts or answers of its private models, only details such as the time, the model and the size
   ([its privacy page](https://docs.venice.ai/overview/privacy), read on 2026-12-23).

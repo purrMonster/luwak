@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import __version__, briefing, money, notes
+from . import __version__, briefing, money, notes, web
 from .config import PRIVATE, PUBLIC, Settings
 from .failures import Failures
 from .house import NOTHING, HomeAssistant, House, HouseError, is_house, offered, strip_wake
@@ -41,6 +41,7 @@ WRONG = re.compile(r"^(?:no[\s,]+)?(?:(?:that|this|it)(?:'s| is| was) )?(?:wrong
 YES = re.compile(r"^(?:yes|yep|yeah|sure|correct|right|ok(?:ay)?|i did)(?:[\s,]+(?:please|do it|i did))?\W*$", re.I)
 QUESTION = re.compile(r"\?|^(?:what|which|who|when|where|why|how|is|are|do|does|did|can|could|has|have)\b", re.I)
 COULDNT = "I found notes but couldn't answer"
+COULDNT_WEB = "I found web pages but couldn't answer"
 NOT_FOUND = "That's not in your notes."
 
 
@@ -62,9 +63,26 @@ def inert(text: str) -> str:
     return re.sub(r"^([ \t\d.)>*+-]*(?:`{3,}|~{3,}))[^`\n]*$", r"\1", text, flags=re.M)
 
 
+LINK = re.compile(r"(?:\b[a-z][a-z0-9+.-]*:)?//[^\s<]+|\b(?:https?|ftp|mailto|javascript|data):[^\s<]+|\bwww\.[^\s<]+", re.I)
+
+
+def only_known_links(text: str, known: str) -> str:
+    """Leaves only addresses that stand word for word in what the model was given.
+
+    A web page is written by a stranger, and the model that reads it also reads notes. A page could talk it into an
+    address with a note inside, for the owner to click. An address that was there before the notes were read can't hold one.
+    """
+    text = re.sub(r"\]\s*([(:])", r"] \1", text)             # a link's address can't hide behind other words
+
+    def check(m):
+        bare = m[0].rstrip(".,;:!?)]*_\"'`")
+        return m[0] if re.search(re.escape(bare) + r"(?![\w/?=&%#+~-])", known) else "(address removed)" + m[0][len(bare):]
+    return LINK.sub(check, text)
+
+
 class Brain:
     def __init__(self, s: Settings, models: dict[str, Model] | None = None, embed=None,
-                 house: House | None = None):
+                 house: House | None = None, lookup: web.Web | None = None):
         self.s = s
         embed = embed or (Embedder(s.embed_url) if s.embed_url else None)
         self.failures = Failures(s.data / "failures.jsonl")
@@ -73,7 +91,8 @@ class Brain:
             self._forget_private()
         self.stores = {t: Store(s.data / f"{t}.db", t, embed) for t in self.tiers}
         self.models = models or {PUBLIC: ClaudeCode(s.claude_bin, s.claude_model),
-                                 PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model)}
+                                 PRIVATE: Venice(s.venice_url, s.venice_key, s.venice_model, effort=s.venice_effort)}
+        self.web = lookup or (web.Web(s.venice_url, s.venice_key) if s.private_on and s.web != "off" else None)
         self.house = house or (House(HomeAssistant(s.hass_url, s.hass_token)) if s.hass_url and s.hass_token else None)
         self.status: dict[str, str] = {}
         self.last: dict[str, str] = {}           # how the last question to each model went
@@ -105,7 +124,8 @@ class Brain:
             return d
 
     def _spend(self, tier: str) -> bool:
-        limit = self.s.claude_daily if tier == PUBLIC else self.s.venice_daily
+        """`tier`, or "web" for a question that is looked up."""
+        limit = {PUBLIC: self.s.claude_daily, PRIVATE: self.s.venice_daily, "web": self.s.web_daily}[tier]
         today, ok = str(self.now().date()), []
 
         def change(d):
@@ -211,7 +231,7 @@ class Brain:
         answer = self.ask(text, tier)
         if answer.startswith(NOT_FOUND):
             self._failed("notes", text, "", tier)
-        elif answer.startswith(COULDNT):
+        elif answer.startswith((COULDNT, COULDNT_WEB)):
             self._failed("model", text, answer.split("\n")[0], tier)
         return answer
 
@@ -255,6 +275,8 @@ class Brain:
         model = (f"a private Venice model, {self.s.venice_model}" if tier == PRIVATE
                  else f"Claude ({self.s.claude_model}), on your own plan")
         reads = "your public and private notes" if tier == PRIVATE else "your public notes only"
+        if tier == PRIVATE and self.web:
+            reads += " and, when you ask for it, the web" if self.s.web == "ask" else " and the web"
         return (f"I'm luwak {__version__}. In this chat your questions are answered by {model}, from {reads}. "
                 "I handle lights, Tingu, the briefing and questions about your spending, balance, bills and limits myself, without a model.")
 
@@ -263,6 +285,7 @@ class Brain:
         s, out = self.s, [f"- Claude (public notes): {self.last.get(PUBLIC, 'no question yet since I started')}"]
         out.append(f"- Venice (private notes): {self.last.get(PRIVATE, 'no question yet since I started')}" if PRIVATE in self.stores
                    else "- Venice (private notes): off")
+        out.append("- Web search (private chats): " + ({"auto": "on", "ask": "only when you ask for it"}[s.web] if self.web else "off"))
         house = "not set up"
         if self.house:
             try:
@@ -284,33 +307,75 @@ class Brain:
         answer = self._ask(question, tier)
         return inert(answer) if tier == PRIVATE else answer
 
+    def _look_up(self, question: str) -> tuple[list[notes.Passage], str]:
+        """Web pages for a private question, and a line that says what was searched for or why it wasn't."""
+        asked, urls = web.wanted(question), web.addresses(question)
+        if not self.web or asked is False or self.s.web == "ask" and not asked:
+            return [], ""
+        try:
+            # Before the notes are searched, and without them: see web.py.
+            searches = self.models[PRIVATE].searches(question, f"{self.now():%d %B %Y}")
+        except ModelError as exc:
+            log.warning("web: %s", exc)
+            self._failed("web", question, str(exc), PRIVATE)
+            searches = []
+            if not urls:
+                return [], f"I didn't look on the web: {exc}."
+        if not searches and not urls:
+            return [], "I didn't search the web: I found nothing to look up without your private details." if asked else ""
+        if not self._spend("web"):
+            return [], "I didn't look on the web: today's limit is reached. It resets at midnight."
+        pages, problems = self.web.find(searches, urls)
+        said = []
+        if searches:
+            said.append("Searched the web for: " + "; ".join(f'"{x}"' for x in searches))
+        if urls:
+            said.append("Opened: " + ", ".join(urls))
+        if problems:
+            self._failed("web", question, "; ".join(problems), PRIVATE)
+            said.append("Problem: " + "; ".join(problems))
+        return pages, ". ".join(said) + "."
+
     def _ask(self, question: str, tier: str) -> str:
         if tier not in self.stores:
             return "The private half is switched off."
-        question = question[:2000]
-        hits = self.stores[tier].search(question)
+        question, limit = question[:2000], "I've reached today's limit for this model. It resets at midnight."
+        pages, looked = [], ""
         if tier == PRIVATE:      # the private side may also read the public notes; never the other way round
-            hits = sorted(hits + self.stores[PUBLIC].search(question), key=lambda h: -h.score)[:10]
-        if not hits:
-            return NOT_FOUND
-        if not self._spend(tier):
-            return "I've reached today's limit for this model. It resets at midnight."
-        found = [h.passage for h in hits]
+            if not self._spend(tier):
+                return limit
+            pages, looked = self._look_up(question)
+            hits = sorted(self.stores[tier].search(question) + self.stores[PUBLIC].search(question), key=lambda h: -h.score)[:14]
+        else:
+            hits = self.stores[tier].search(question)
+        found = [h.passage for h in hits] + pages
+        after = f"\n\n{looked}" if looked else ""
+        if not found:
+            return NOT_FOUND + after
+        if tier == PUBLIC and not self._spend(tier):
+            return limit
+        closest = f"\n\nClosest notes:\n{self._list(found[:min(3, len(hits))])}" if hits else ""
         try:
             raw = self.models[tier].answer(question, found)
             self.last[tier] = f"last answer at {self.now():%H:%M} worked"
         except ModelError as exc:
             self.last[tier] = f"last answer at {self.now():%H:%M} failed: {exc}"
-            return f"{COULDNT}: {exc}.\n\nClosest notes:\n{self._list(found[:3])}"
+            return f"{COULDNT if hits else COULDNT_WEB}: {exc}.{closest}{after}"
         used = list(dict.fromkeys(int(n) for m in CITE.findall(raw) for n in re.split(r"\s*,\s*", m)
                                   if 1 <= int(n) <= len(found)))
         if "NOT_IN_NOTES" in raw or not used:
             # An answer without a source is treated as a guess, however good it sounds.
-            return f"{NOT_FOUND}\n\nClosest notes:\n{self._list(found[:3])}"
+            return f"{NOT_FOUND}{' The web pages I found don\'t answer it either.' if pages else ''}{closest}{after}"
         order = {n: i for i, n in enumerate(used, 1)}
         body = CITE.sub(lambda m: "".join(f"[{order[int(n)]}]" for n in re.split(r"\s*,\s*", m[1]) if int(n) in order), raw)
+        if tier == PRIVATE:      # after the numbers are put in, because taking one out can join two halves of an address
+            body = only_known_links(body, "\n".join([question, *(f"{p.path}\n{p.text}" for p in found)]))
         return f"{body}\n\n**Sources**\n" + "\n".join(
-            f"[{i}] `{found[n - 1].source}/{found[n - 1].path}` · {found[n - 1].heading}  " for n, i in order.items())
+            f"[{i}] {self._source(found[n - 1], n > len(hits))}  " for n, i in order.items()) + after
+
+    @staticmethod
+    def _source(p: notes.Passage, page: bool) -> str:
+        return f"{p.heading} · {p.path}" if page else f"`{p.source}/{p.path}` · {p.heading}"
 
     @staticmethod
     def _list(items) -> str:
