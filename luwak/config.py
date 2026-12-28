@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 PUBLIC, PRIVATE = "public", "private"
-# The strongest of Venice's private models that still answers within a minute or so (compared on 2026-12-28, see the runbook).
+# The strongest of Venice's private models that still answers within a minute or so (compared on 2026-12-28 in PR 14).
 VENICE_MODEL = "z-ai-glm-5-4"
 
 
