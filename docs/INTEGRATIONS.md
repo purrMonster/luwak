@@ -64,8 +64,9 @@ For the thread doing the update.
 ## 3. ntfy
 
 - **Topic:** `luwak-briefing`. **User:** `luwak`, write-only on that topic, with a token.
-- Added on sieve in `ntfy/secrets.env.local`, comma-separated after anything already there:
-  `NTFY_EXTRA_USERS` `luwak:<bcrypt hash>:user` · `NTFY_EXTRA_ACCESS` `luwak:luwak-briefing:wo` · `NTFY_EXTRA_TOKENS` `luwak:tk_…:luwak`
+- Made by the fleet since purrbrews-containers PR 221 (2026-12-28): sieve's ntfy setup makes luwak's account and token
+  next to Gatus's, and `scripts/update-fleet.sh` carries the token to grinder's `LUWAK_NTFY_TOKEN`. Nothing is typed;
+  don't also add luwak to `NTFY_EXTRA_*` (if it's there, the fleet leaves its own out).
 - The phone subscribes to the topic as the existing admin user.
 - **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either. All held on a test copy of 2.38.1.
 
