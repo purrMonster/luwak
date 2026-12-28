@@ -34,7 +34,7 @@
 - `LUWAK_HOUSE_GROUP`: who may control the house. It applies to the owner too, so the groups header must be in place first.
 - "What did I do lately?" leaves the public repos out for others, since those tell what the owner did.
 
-**Checked.** 410 tests with stand-ins, among them two people with secret words in every note and connection.
+**Checked.** 419 tests with stand-ins, among them two people with secret words in every note and connection.
 
 **Not checked.** The real Open WebUI headers, Forgejo, Venice, ntfy and grinder.
 

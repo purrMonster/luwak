@@ -119,6 +119,18 @@ def test_nothing_of_one_person_reaches_the_other(world, claude_saw, model):
         assert my in say(world, me, "how much did I spend this month?")
 
 
+def test_a_note_marked_private_is_read_for_its_owner_only(world, tmp_path):
+    """`private: true` doesn't keep a note out of the index, so only the separate stores keep it from other people."""
+    word = "walrus-lantern-3315"
+    (tmp_path / "vault" / "marked.md").write_text(f"---\nprivate: true\n---\n# Marked\n\nThe {word} is under the stairs.\n")
+    world.first.reindex()
+    for model in ("luwak-private", "luwak-public"):
+        for question in (word, "What is under the stairs?"):
+            say(world, GUEST, question, model)
+    assert not any("under the stairs" in p.split("</passages>")[0] for p in world.venice.saw)
+    assert word in say(world, OWNER, "What is under the stairs?")
+
+
 def test_each_question_to_venice_holds_one_persons_notes(world):
     for me, other in ((OWNER, THEIRS), (GUEST, MINE)):
         world.venice.saw.clear()
