@@ -1,5 +1,6 @@
 """Web search for the private half. The first tests are rules: a search may never hold a line from a note."""
 import json
+import re
 
 import httpx
 import pytest
@@ -17,7 +18,7 @@ PAGE = {"title": "Restic [docs]", "url": "https://restic.test/docs", "content": 
 class FakeVenice:
     """Answers like Venice and keeps every request, in order, as (path, body)."""
 
-    def __init__(self, searches="WEB: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [3].", results=None, status=200,
+    def __init__(self, searches="WEB: restic newest version", answer="Your hint is set [1]. Restic 0.19 is out [page].", results=None, status=200,
                  privacy="private", efforts=("low", "high", "max")):
         self.sent, self.searches, self.answer = [], searches, answer
         self.results, self.status, self.privacy, self.efforts = [PAGE] if results is None else results, status, privacy, efforts
@@ -34,7 +35,9 @@ class FakeVenice:
         if r.url.path.endswith("/scrape"):
             return httpx.Response(self.status, json={"url": body["url"], "content": "# A page\n\nIt says seven.", "format": "markdown"})
         first = body["messages"][0]["content"].startswith("You prepare the search")
-        return httpx.Response(200, json={"choices": [{"message": {"content": self.searches if first else self.answer}}]})
+        page = re.search(r"\[\d+\](?= web/)", body["messages"][1]["content"])
+        answer = self.answer.replace("[page]", page[0] if page else "")
+        return httpx.Response(200, json={"choices": [{"message": {"content": self.searches if first else answer}}]})
 
     def to(self, path):
         return [b for p, b in self.sent if p == path]
@@ -135,9 +138,9 @@ def test_at_most_three_searches(ask):
 
 
 def test_an_address_in_the_question_is_opened(ask):
-    v = FakeVenice(searches="NONE", answer="It says seven [3].")
+    v = FakeVenice(searches="NONE", answer="It says seven [page].")
     got = ask(v, "What does https://pages.test/x say about the backup?")
-    assert v.to("augment/scrape") == [{"url": "https://pages.test/x"}] and "It says seven [1]" in got and "Opened: https://pages.test/x" in got
+    assert v.to("augment/scrape") == [{"url": "https://pages.test/x"}] and "It says seven [1]" in got and "· https://pages.test/x" in got and "Opened: https://pages.test/x" in got
 
 
 @pytest.mark.parametrize("words, want", [

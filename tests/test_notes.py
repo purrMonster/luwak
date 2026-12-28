@@ -1,6 +1,6 @@
 import pytest
 
-from luwak.config import PUBLIC, Source
+from luwak.config import PRIVATE, PUBLIC, Source
 from luwak.notes import MAX_CHARS, passages, read_source
 
 SRC = Source("s", PUBLIC, path="/x")
@@ -14,6 +14,14 @@ SRC = Source("s", PUBLIC, path="/x")
 ])
 def test_a_note_marked_private_is_never_read(front):
     assert passages(SRC, "a.md", front + "# T\n\nsecret") == []
+
+
+@pytest.mark.parametrize("front, read", [
+    ("---\nprivate: true\n---\n", True), ("---\ntitle: [broken\nprivate: true\n---\n", True), ("---\nprivate: true\nnever closed\n", True),
+    ("---\nlocal_only: true\n---\n", False), ("---\nprivate: true\nlocal-only: true\n---\n", False),
+    ("---\ntitle: [broken\nprivate: true\nlocal_only: true\n---\n", False), ("---\nprivate: true\nLocal_Only: yes\nnever closed\n", False)])
+def test_the_private_half_reads_private_notes_but_not_local_ones(front, read):
+    assert bool(passages(Source("v", PRIVATE, path="/x"), "a.md", front + "# T\n\nsecret")) is read
 
 
 @pytest.mark.parametrize("front", ["", "---\nprivate: false\n---\n", "---\ntitle: x\n---\n", "---\nprivate: no\n---\n", "---\ntitle: [broken\n---\n",

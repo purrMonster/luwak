@@ -57,6 +57,8 @@
   luwak didn't know when anything was written. Now the same first step also turns the question into up to five searches in the words
   a note would use, and into days. Passages carry the date of their heading, file name or properties. A question about a time reads up to
   30 passages from those days: the start of every entry first, files in turn. Other questions read up to 24, before 10.
+- Notes marked `private: true` are now read, in private sources only (owner, 2026-12-28: "read all notes"). Claude's half still skips them, and
+  `local_only: true` and `_noai/` are still read nowhere, because Venice is not local.
 - The size of the passages is unchanged. It wasn't the cause, and changing it would mean new vectors for every note.
 - New instructions for Venice: connect notes, conclude, name its own conclusions, judge what matters most, up to 400 words.
   Thinking is set to the most the model offers. The rule that an answer must cite something stays.

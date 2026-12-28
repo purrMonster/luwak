@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import Source
+from .config import PRIVATE, Source
 
 MAX_CHARS = 1400
 MAX_FILE = 2_000_000
@@ -78,6 +78,11 @@ def sync(src: Source, root: Path) -> Path:
     return dest
 
 
+def _flags(text: str) -> dict:
+    """The flags in properties that can't be read as YAML."""
+    return {m[1]: True for m in PRIVATE_LINE.finditer(text)}
+
+
 def _front(text: str) -> tuple[dict, str, str]:
     """(metadata, frontmatter text, body). Properties that can't be read but mention a private flag count as private."""
     text = text.lstrip("\ufeff \t\r\n")                    # a byte-order mark or blank line must not hide the flag
@@ -85,19 +90,21 @@ def _front(text: str) -> tuple[dict, str, str]:
         return {}, "", text
     parts = re.split(r"^---[ \t]*$", text, maxsplit=2, flags=re.M)
     if len(parts) < 3:                                      # never closed
-        return {"private": bool(PRIVATE_LINE.search(text))}, "", text
+        return _flags(text), "", text
     try:
         meta = yaml.safe_load(parts[1])
     except (yaml.YAMLError, ValueError, RecursionError):      # ValueError: a date such as 2026-02-30
         meta = None
     if not isinstance(meta, dict):
-        meta = {"private": bool(PRIVATE_LINE.search(parts[1]))}
+        meta = _flags(parts[1])
     return meta, parts[1].strip(), parts[2]
 
 
-def _kept_back(meta: dict) -> bool:
+def _kept_back(meta: dict, tier: str) -> bool:
+    """`private` keeps a note from the public model. `local_only` keeps it from every model, because both are in the cloud."""
+    flags = ("local_only",) if tier == PRIVATE else ("private", "local_only")
     for key, value in meta.items():
-        if str(key).strip().lower().replace("-", "_") in ("private", "local_only"):
+        if str(key).strip().lower().replace("-", "_") in flags:
             if value is not None and str(value).strip().lower() not in ("false", "no", "off", "0", ""):
                 return True
     return False
@@ -134,7 +141,7 @@ def _split(text: str) -> list[str]:
 
 def passages(src: Source, rel: str, text: str) -> list[Passage]:
     meta, front, body = _front(text)
-    if _kept_back(meta):
+    if _kept_back(meta, src.tier):
         return []
     keys = {str(k).strip().lower(): v for k, v in meta.items()}
     whole = day_of(rel) or next(filter(None, (day_of(keys.get(k, "")) for k in DATED)), "")
