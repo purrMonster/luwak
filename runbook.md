@@ -17,9 +17,32 @@
 - [ ] Task 11: scores on the 20 public questions, on grinder, and on 10 private ones the owner writes
 - [ ] Tingu cleaning a real room, by chat and by voice
 - [ ] Web search and the new default model with a real Venice key, on grinder
+- [ ] A second person on grinder: their chat, their briefing, and the house refused outside the group (owner)
 - [ ] Release workflow, AGENTS.md (owner approves instruction files), licence (owner decides)
 
 ---
+
+## 2026-12-28 — 0.4.0: more than one person, each in a space of their own
+
+**Why.** The owner asked that luwak takes several accounts "with user isolation as well", and that only one group may control the house.
+
+**What.**
+- `luwak/people.py`: people are added on the node. Each has a folder under `/data/people/` with their settings, index, failure log and limits,
+  and a `Brain` that knows this folder only. The owner's settings and data don't move.
+- One function (`asking` in `app.py`) decides who is asking, from the email and the account id. An unknown account gets nothing.
+- Shared: the public index, Venice, the house. Others never reach Claude, on the owner's decision and because the plan is for one person.
+- `LUWAK_HOUSE_GROUP`: who may control the house. It applies to the owner too, so the groups header must be in place first.
+- "What did I do lately?" leaves the public repos out for others, since those tell what the owner did.
+
+**Checked.** 410 tests with stand-ins, among them two people with secret words in every note and connection.
+
+**Not checked.** The real Open WebUI headers, Forgejo, Venice, ntfy and grinder.
+
+**Undo.** Pin the version before. It doesn't read `/data/people/` and finds the owner's data where it was. Take `LUWAK_HOUSE_GROUP` out.
+
+**Next.** The owner merges 0.3.2, then this, and tags `v0.4.0`; the fleet settings follow.
+
+— Claude
 
 ## 2026-12-28 — 0.3.2: the private half can use the web, thinks harder, and has a stronger default model
 

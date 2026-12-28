@@ -15,9 +15,10 @@ from pydantic import BaseModel
 from . import __version__
 from .brain import Brain
 from .config import PRIVATE, PUBLIC, from_env
+from .people import People
 
 MODELS = {"luwak-public": PUBLIC, "luwak-private": PRIVATE}
-USER_HEADER = "x-openwebui-user-email"
+USER_HEADER, ID_HEADER, GROUPS_HEADER = "x-openwebui-user-email", "x-openwebui-user-id", "x-openwebui-user-groups"
 WITH_FILES = "### Task:\nRespond to the user query using the provided context"     # how Open WebUI 0.13 wraps a question
 
 
@@ -46,13 +47,14 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     brain = brain or Brain(from_env())
-    s = brain.s
+    s, people = brain.s, People(brain)
 
     @asynccontextmanager
     async def life(_):
         stop = threading.Event()
         if clock:
-            threading.Thread(target=brain.run_clock, args=(stop,), daemon=True).start()
+            for run in (brain.run_clock, people.run_clock):      # apart, so nobody else can hold up the first person's day
+                threading.Thread(target=run, args=(stop,), daemon=True).start()
         yield
         stop.set()
 
@@ -65,9 +67,14 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
         if not secrets.compare_digest(_bearer(authorization), s.api_key.encode()):
             raise HTTPException(401)
 
-    def is_owner(request: Request) -> bool:
-        # Open WebUI adds this header; only it holds the API key, so nobody else can set it.
-        return request.headers.get(USER_HEADER, "").strip().lower() in s.owners
+    def asking(request: Request) -> Brain | None:
+        """The one place that decides who is asking. Open WebUI adds these headers; only it holds the API key, so nobody
+        else can set them. What comes back holds one person's things only, so nothing later has to check again."""
+        h = lambda name: request.headers.get(name, "").strip()
+        who = people.find(h(USER_HEADER), h(ID_HEADER))
+        if who:
+            who.allow_house(s.house_group in [g.strip() for g in h(GROUPS_HEADER).split(",")] if s.house_group else who is brain)
+        return who
 
     @app.get("/healthz")
     def healthz():
@@ -76,12 +83,12 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
     @app.get("/v1/status", dependencies=[Depends(full)])
     def status():
         return {"sources": brain.status, "index": {t: st.counts() for t, st in brain.stores.items()},
-                "private": s.private_on, "house": brain.house is not None}
+                "private": s.private_on, "house": brain.home is not None}
 
     @app.get("/v1/models", dependencies=[Depends(full)])
     def models():
         return {"object": "list", "data": [{"id": m, "object": "model", "owned_by": "luwak"}
-                                            for m, t in MODELS.items() if t in brain.stores]}
+                                            for m, t in MODELS.items() if t in brain.stores or s.venice_key and people.added()]}
 
     @app.get("/v1/briefing/spoken")
     def spoken(authorization: str | None = Header(None)):
@@ -107,11 +114,10 @@ def create_app(brain: Brain | None = None, clock: bool = True) -> FastAPI:
         elif text.startswith("### Task:"):
             # Open WebUI's own housekeeping (titles, tags, follow-ups) quotes the chat. No model needs to see it.
             answer = "{}"
-        elif not is_owner(request):
-            # Both models: the public one runs on the owner's own Claude plan, which is for one person.
-            answer = "luwak only answers its owner."
+        elif not (who := asking(request)):
+            answer = "luwak doesn't know this account." if people.added() else "luwak only answers its owner."
         else:
-            answer = brain.reply(text, tier, before[:10])
+            answer = who.reply(text, tier, before[:10])
         base = {"id": f"luwak-{secrets.token_hex(6)}", "created": int(time.time()), "model": body.model}
         if not body.stream:
             return {**base, "object": "chat.completion", "choices": [

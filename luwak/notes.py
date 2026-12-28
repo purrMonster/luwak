@@ -64,7 +64,7 @@ def sync(src: Source, root: Path) -> Path:
             raise SyncError(f"{src.name}: folder not found")
         return folder
     dest = root / src.name
-    token = os.environ.get(src.token_env, "") if src.token_env else ""
+    token = src.token or (os.environ.get(src.token_env, "") if src.token_env else "")
     if src.token_env and not token:
         raise SyncError(f"{src.name}: {src.token_env} is not set")
     if (dest / ".git").is_dir():

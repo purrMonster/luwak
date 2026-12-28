@@ -69,11 +69,17 @@ For the thread doing the update.
 - The phone subscribes to the topic as the existing admin user.
 - **Done when:** the token can publish to `luwak-briefing`, gets 403 on `purrbrews-alerts`, and can't read either. All held on a test copy of 2.38.1.
 
+- **Each other person** has a topic of their own, hard to guess, that luwak's user may write and only they may read.
+
 ## 4. Open WebUI
 
 - **A second OpenAI-type connection:** URL `http://luwak:8000/v1`, key `LUWAK_API_KEY`.
 - **One custom header on that connection only:** `X-OpenWebUI-User-Email: {{USER_EMAIL}}`. luwak answers nobody
   without it. Set this way, no other connection receives the address (read in the source of v0.13.4).
+- **Two more headers once there is more than one person:** `X-OpenWebUI-User-Id: {{USER_ID}}` and `X-OpenWebUI-User-Groups: {{USER_GROUPS}}`
+  (both read in the source of v0.14.3). luwak refuses people it added when the id is missing. The groups decide who controls the house, if
+  `LUWAK_HOUSE_GROUP` is set, so add the header first. A group from the sign-in service reaches Open WebUI when the person signs in, so someone
+  taken out of it keeps the house until they next sign in.
 - Set it in the admin page: Open WebUI keeps connections in its database, so environment values may be ignored after the first start.
 - **Turn off** every task under Settings → Admin → Interface → Generation: titles, tags, follow-ups, autocomplete, retrieval and web
   search queries. They send the chat, private answers included, to the task model. Never give them another model: LiteLLM's
@@ -91,7 +97,7 @@ For the thread doing the update.
 ## 6. Claude Code
 
 - The owner runs `claude setup-token` and types the result on grinder as `CLAUDE_CODE_OAUTH_TOKEN`.
-- It uses his own plan, so luwak answers only him. If anyone else is to use it, change to `ANTHROPIC_API_KEY`; no code changes.
+- It uses his own plan, so it answers only him. People added on the node are answered by Venice in both models.
 - luwak starts it with no tools, no MCP servers and no other secret.
 
 ## 7. Venice
