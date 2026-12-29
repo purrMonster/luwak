@@ -6,7 +6,7 @@
 - [x] Task 4: private answers through Venice: seen in the owner's chat, 2026-12-24
 - [x] Task 5: typed house control through Home Assistant's MCP server: a real light off, and on at full brightness (owner's chat, 2026-12-24)
 - [x] Task 6: basic briefing: built, and spoken in the PC Room (owner, 2026-12-24)
-- [ ] The 08:00 briefing on the phone: test push with luwak's token: publish 200, alerts 403, read 403, and it showed on the phone (owner, 2026-12-28 12:47 IST). Still to see: the real 08:00 push on 2026-12-29 (owner)
+- [x] The 08:00 briefing on the phone: the real 08:00 push arrived on 2026-12-29 (owner); test push 200/403/403 on 2026-12-28
 - [x] Task 7: grinder stack: 0.2.0 healthy on 2026-12-24, 0.2.2 since the same day
 - [x] Task 8: email highlights: built
 - [ ] Email highlights with a real mailbox: an app password (owner)
@@ -31,7 +31,7 @@ got nothing, because it ran before ntfy had the login and before the token reach
 **Not checked.** The real 08:00 push, with tasks in it, comes on 2026-12-29. The Vikunja token expires in a month (around 2027-01-28);
 after that the briefing says it couldn't check tasks, so make a new one before then.
 **How to undo.** Delete the Vikunja token in Vikunja; revert PR 221 in the fleet and run `--only ntfy,luwak`.
-**Where we stopped / next step.** Owner confirms the 08:00 push on 2026-12-29, then tick the backlog line.
+**Where we stopped / next step.** Done: the real 08:00 push arrived on 2026-12-29 (owner). Next: a new Vikunja token before about 2027-01-28.
 — Claude
 
 ## 2026-12-24 — 0.3.1: money questions in the chat
